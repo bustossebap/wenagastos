@@ -54,7 +54,9 @@ data class CategoryTop(
  * así Reportes, Inicio y las alertas nunca dicen cosas distintas.
  *
  * Igual que en el inicio, **no cuentan** los movimientos *Por revisar* (todavía no se sabe con qué
- * cuenta se pagaron) ni los traspasos entre cuentas propias (la plata no se gastó).
+ * cuenta se pagaron) ni los traspasos entre cuentas propias (la plata no se gastó). La excepción es
+ * `savings`, que los cuenta a propósito: el desglose del mes quiere saber cuánto se movió de una
+ * cuenta propia a otra.
  */
 object Reports {
 
@@ -176,26 +178,45 @@ object Reports {
         .filter { it.budget != null && it.budget!!.level != BudgetLevel.OK }
         .sortedByDescending { it.budget?.fraction ?: 0f }
 
-    /** Suma de los gastos fijos del mes: cuotas de tarjeta, suscripciones y compromisos
-     * periódicos que se repetirían si el mes tuviera la misma cantidad de días. */
+    /**
+     * Los débitos confirmados del mes, traspasos **incluidos**.
+     *
+     * No sirve [counted] para partir el gasto en tres: descarta los traspasos justamente para los
+     * totales, así que filtrar su resultado por `isTransfer` daría siempre $0 —el bug que ya costó
+     * una vez en Saldos—. El desglose mira los débitos crudos y decide caso por caso.
+     */
+    private fun confirmedDebits(transactions: List<TransactionEntity>): List<TransactionEntity> =
+        transactions.filter {
+            it.status == TransactionStatus.CONFIRMED && it.direction == Direction.DEBIT
+        }
+
+    /**
+     * Gasto fijo del mes: las cuotas de tarjeta.
+     *
+     * Es el mismo criterio de `Balances.fixedExpensesByAccount`, para que *Reportes* y el detalle de
+     * una cuenta no digan cosas distintas: hoy «fijo» es la **cuota**, que es lo que se repite solo;
+     * la naturaleza FIJO de la categoría todavía no entra en este corte.
+     */
     fun fixedExpenses(transactions: List<TransactionEntity>): Long =
-        counted(transactions)
-            .filter { it.direction == Direction.DEBIT }
+        confirmedDebits(transactions)
             .filter { it.installmentTotal != null }
             .sumOf { it.amount }
 
-    /** Suma de los gastos variables del mes: débitos confirmados que no son cuotas ni
-     * traspasos, es decir, gastos sueltos e impredecibles. */
+    /** Gasto variable del mes: débitos sueltos, ni cuota ni traspaso. */
     fun variableExpenses(transactions: List<TransactionEntity>): Long =
-        counted(transactions)
-            .filter { it.direction == Direction.DEBIT }
-            .filter { it.installmentTotal == null }
-            .filter { !it.isTransfer }
+        confirmedDebits(transactions)
+            .filter { it.installmentTotal == null && !it.isTransfer }
             .sumOf { it.amount }
 
-    /** Suma de los ahorros del mes: transferencias entre cuentas propias. */
+    /**
+     * Ahorro del mes: la pata que **sale** de un traspaso entre cuentas propias.
+     *
+     * Sólo el débito: un traspaso tiene dos patas —la que sale y la que entra— y sumar las dos diría
+     * el doble de lo que se movió. Limitación conocida, igual que en Saldos: el pago de la tarjeta
+     * también es un traspaso y hoy cae acá.
+     */
     fun savings(transactions: List<TransactionEntity>): Long =
-        counted(transactions)
+        confirmedDebits(transactions)
             .filter { it.isTransfer }
             .sumOf { it.amount }
 

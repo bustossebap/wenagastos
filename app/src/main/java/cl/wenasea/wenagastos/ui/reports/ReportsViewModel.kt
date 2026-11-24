@@ -38,6 +38,12 @@ data class ReportsUiState(
     val expenses: Long = 0L,
     val income: Long = 0L,
     val dailyAverage: Long = 0L,
+    /** Gasto fijo del mes: las cuotas de tarjeta. */
+    val fixedExpenses: Long = 0L,
+    /** Gasto variable del mes: los débitos sueltos, ni cuota ni traspaso. */
+    val variableExpenses: Long = 0L,
+    /** Ahorro del mes: la pata que sale de un traspaso entre cuentas propias. */
+    val savings: Long = 0L,
     /** Suma de los presupuestos configurados. */
     val budgetTotal: Long = 0L,
     /** Lo gastado dentro de las categorías que sí tienen presupuesto. */
@@ -176,6 +182,9 @@ class ReportsViewModel(
             expenses = Reports.expenses(monthTransactions),
             income = Reports.income(monthTransactions),
             dailyAverage = Reports.dailyAverage(monthTransactions, yearMonth),
+            fixedExpenses = Reports.fixedExpenses(monthTransactions),
+            variableExpenses = Reports.variableExpenses(monthTransactions),
+            savings = Reports.savings(monthTransactions),
             budgetTotal = Reports.totalBudget(allCategories),
             budgetSpent = totals.filter { it.budget != null }.sumOf { it.spent },
             installments = Installments.plans(installmentTransactions),

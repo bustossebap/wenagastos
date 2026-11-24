@@ -127,6 +127,8 @@ fun ReportsScreen(
             )
         }
 
+        item { MonthBreakdownCard(state) }
+
         item {
             CategoriesCard(
                 state = state,
@@ -480,6 +482,62 @@ private fun TrendCard(state: ReportsUiState, onSelectMonth: (YearMonth) -> Unit)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * «Cómo se compuso el mes»: lo fijo (las cuotas), lo variable (los débitos sueltos) y lo que se
+ * ahorró.
+ *
+ * Es el **mismo criterio** que la tarjeta de *Saldos* —cuota, débito suelto y pata que sale de un
+ * traspaso— pero con otro alcance: aquí suman todas las cuentas, tarjetas de crédito incluidas,
+ * porque es el mismo mes que cuenta el gasto del encabezado; en *Saldos* el desglose acompaña al
+ * patrimonio y por eso suma solo la plata de las cuentas de efectivo. Los números, entonces, pueden
+ * diferir; nunca la clasificación. Fijos + variables es el gasto del mes —sin ingresos ni *Por
+ * revisar*— y los ahorros no son gasto: es plata que pasó de una cuenta propia a otra, contada por
+ * la pata que sale para no decir el doble.
+ */
+@Composable
+private fun MonthBreakdownCard(state: ReportsUiState) {
+    // Un mes sin débitos no tiene nada que desglosar: la tarjeta sobra.
+    if (state.fixedExpenses + state.variableExpenses + state.savings <= 0L) return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            SectionHeader(
+                title = "Cómo se compuso el mes",
+                subtitle = Dates.monthLabel(state.month),
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BreakdownFigure("Fijos", state.fixedExpenses, Modifier.weight(1f))
+                BreakdownFigure("Variables", state.variableExpenses, Modifier.weight(1f))
+                BreakdownFigure("Ahorros", state.savings, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Fijos + variables es lo gastado del mes. Los ahorros pasan de una cuenta " +
+                    "tuya a otra: no son gasto.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Un número del desglose con su etiqueta, en la misma forma que usa la tarjeta de *Saldos*. */
+@Composable
+private fun BreakdownFigure(label: String, amount: Long, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = Money.format(amount),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

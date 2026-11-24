@@ -208,6 +208,45 @@ class ReportsTest {
         assertEquals(listOf(1_000L), contados.map { it.amount })
     }
 
+    @Test
+    fun `el desglose del mes separa fijos, variables y ahorros`() {
+        val mes = listOf(
+            // Una cuota de tarjeta: fija.
+            tx(20_000L, installmentTotal = 3),
+            // Un débito suelto: variable.
+            tx(15_000L),
+            // Un traspaso entre cuentas propias: las dos patas.
+            tx(100_000L, isTransfer = true),
+            tx(100_000L, direction = Direction.CREDIT, isTransfer = true),
+            // Ruido que no es de ninguna de las tres: un ingreso y algo Por revisar.
+            tx(50_000L, direction = Direction.CREDIT),
+            tx(9_000L, status = TransactionStatus.PENDING),
+        )
+
+        assertEquals(20_000L, Reports.fixedExpenses(mes))
+        assertEquals(15_000L, Reports.variableExpenses(mes))
+        assertEquals(100_000L, Reports.savings(mes))
+        // Fijos + variables es exactamente el gasto del mes, que es lo que la pantalla promete.
+        assertEquals(35_000L, Reports.expenses(mes))
+        assertEquals(
+            Reports.expenses(mes),
+            Reports.fixedExpenses(mes) + Reports.variableExpenses(mes),
+        )
+    }
+
+    @Test
+    fun `un traspaso cuenta una sola vez en los ahorros y nunca como gasto`() {
+        val sale = tx(75_000L, isTransfer = true)
+        val entra = tx(75_000L, direction = Direction.CREDIT, isTransfer = true)
+        val traspaso = listOf(sale, entra)
+
+        // Sumar las dos patas diría el doble de lo que se movió; mirar `counted`, cero.
+        assertEquals(75_000L, Reports.savings(traspaso))
+        assertEquals(0L, Reports.savings(listOf(entra)))
+        assertEquals(0L, Reports.expenses(traspaso))
+        assertEquals(0L, Reports.variableExpenses(traspaso))
+    }
+
     private fun tx(
         amount: Long,
         direction: Direction = Direction.DEBIT,
@@ -215,6 +254,7 @@ class ReportsTest {
         date: LocalDate = LocalDate.of(2026, 11, 10),
         status: TransactionStatus = TransactionStatus.CONFIRMED,
         isTransfer: Boolean = false,
+        installmentTotal: Int? = null,
     ) = TransactionEntity(
         accountId = 1L,
         occurredAt = Dates.startOfDay(date),
@@ -225,6 +265,7 @@ class ReportsTest {
         categoryId = categoryId,
         status = status,
         isTransfer = isTransfer,
+        installmentTotal = installmentTotal,
     )
 
     private fun category(
