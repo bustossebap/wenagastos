@@ -96,6 +96,35 @@ Con el teléfono y el emulador conectados a la vez, todo lo de arriba lleva `-s 
 
 En **Ajustes → Datos → Importar cartola** se elige la cuenta y el archivo, y el aviso de la tarjeta tiene que decir *Anoté 3 movimientos. El saldo que informa quedó como corte de la cuenta.* En **Saldos** esa cuenta muestra *saldo al 03-11-2026 (cartola), sin movimientos después* —si la cuenta ya tenía movimientos posteriores al corte, la leyenda dice cuántos en vez de *sin movimientos después*—. Volver a importar el mismo archivo dice *Nada nuevo: los movimientos ya estaban anotados* —el saldo se informa pero no se guarda, porque el corte que ya tiene es igual de nuevo— y la cuenta sigue con **un solo** corte. Con la base cifrada, el conteo se compara en la app y no con `sqlite3`.
 
+### Probar los traspasos y el desglose del mes
+
+Esto fija tres cosas que **no** se pueden probar en la JVM: la segunda mitad de la Fase 9.6 (las dos patas del traspaso), el desglose fijo / variable / ahorro de *Saldos* y el de *Reportes* (Fase 9.5b), y de paso la tarjeta *Cuotas por pagar* (9.3). Se prueba con las cartolas reales del teléfono, a mano: las pruebas instrumentadas desinstalan la app y se llevan la base cifrada, así que acá no se corre ninguna.
+
+Primero el respaldo, porque reimportar toca la base de verdad: **Ajustes → Datos → Crear respaldo**, y se copia el `.wena` al computador.
+
+```bash
+adb -s <serial> pull /sdcard/Download/<el-que-sea>.wena
+adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y en *Saldos* (Fijos · Variables · Ahorros). Después, en **Ajustes → Datos → Importar cartola**, reimportar la cartola de noviembre de cada cuenta: Santander `8777`, Santander `1483` y el estado de cuenta de la CMR. Reimportar no duplica nada — lo que ya estaba se reclama y lo que faltaba entra.
+
+**Movimientos.** Los traspasos que escribe el banco —«Traspaso Internet de Cta.Cte.», «Transf para Pago Tarjeta CMR», «Pago T. Crédito»— tienen que aparecer como **una sola fila** con `↔️` y «Santander → Falabella», no como dos movimientos sueltos con el mismo monto y sentido contrario. Una transferencia **a un nombre** (un tercero) se queda como movimiento normal: esa no es entre cuentas propias.
+
+**Los totales.** Ninguno de esos traspasos suma en gastos ni en ingresos. En la cartola real de noviembre sumaban **$675.109 de gastos y $1.101.291 de ingresos que no existían**; si el mes los sigue sumando, el enlace no está funcionando. El pago de la CMR (**$208.960**) deja de aparecer como «ingreso». En la tarjeta, la deuda del estado de cuenta queda como corte a la fecha de facturación (**$1.125.363** en el archivo real) con su cupo y su vencimiento.
+
+**El desglose en *Reportes*.** Bajo el gasto del mes aparece la tarjeta *Cómo se compuso el mes*:
+
+- **Fijos + Variables = el gasto del encabezado**, exacto. Si no cuadra, hay un débito que no es ni cuota ni suelto.
+- **Ahorros** cuenta cada traspaso **una vez**: la pata que sale. Se contrasta con la cartola —la suma de los traspasos que salen de esa cuenta—; el doble sería el error, y $0 sería el otro.
+- Al cambiar de mes con las flechas, los tres números siguen al mes elegido.
+
+**El desglose en *Saldos*.** Fijos · Variables · Ahorros bajo el patrimonio. Suma **solo las cuentas de efectivo**, así que no tiene por qué coincidir con *Reportes* cuando hay compras con tarjeta: es la misma clasificación con otro alcance.
+
+**Cuotas por pagar.** Las 6 compras en cuotas de la CMR tienen que sumar **$177.829** por pagar.
+
+Si algo sale mal, *Ajustes → Datos → Deshacer la última* borra lo que escribió la última importación y su corte; se corrige y se vuelve a importar.
+
 ### Probar el cifrado
 
 La primera vez que se abre la versión 5.1 con una base de texto plano, la migración corre sola. En el `logcat` queda una línea:
