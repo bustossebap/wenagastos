@@ -336,19 +336,22 @@ object StatementImport {
         val installment = Installments.parseCell(columns.text(line, columns.installment))
         val monthly = StatementNumbers.parse(columns.text(line, columns.installmentAmount))
         val monto = StatementNumbers.parse(columns.text(line, columns.amount))
+        val price = StatementNumbers.parse(columns.text(line, columns.origin))?.value
         // En una compra en cuotas, «valor cuota» es la plata de este mes y la columna del monto trae
         // el precio de la compra entera: anotar el precio cada mes es pagar la compra doce veces.
         // Y en la cartola de la tarjeta el monto viene vacío en las compras sin cuotas —ahí la plata
         // del mes está solo en «valor cuota»—, así que esa columna es también el respaldo del monto.
-        val perCharge = installment != null && monthly != null && monthly.value != 0L
+        //
+        // La celda de cuotas no siempre está: el estado de cuenta de la tarjeta Santander imprime la
+        // **fecha de compra** (`05/06/2026`) en esa columna, y ahí no hay `05/06` que leer. Cuando el
+        // banco separa el precio de la compra en su propia columna y lo que cobra este mes en otra,
+        // esa pareja ya dice que es una compra en cuotas aunque la celda venga vacía.
+        val priced = price != null && monthly != null && abs(price) > abs(monthly.value)
+        val perCharge = monthly != null && monthly.value != 0L && (installment != null || priced)
         val charge = if (perCharge) monthly else monto ?: monthly
         // El precio de la compra: la columna que lo dice, o la del monto cuando la del monto quedó
         // como precio.
-        val origin = when {
-            perCharge -> StatementNumbers.parse(columns.text(line, columns.origin))?.value
-                ?: monto?.value
-            else -> StatementNumbers.parse(columns.text(line, columns.origin))?.value
-        }
+        val origin = if (perCharge) price ?: monto?.value else price
         val direction: Direction
         val amount: Long
         // El pago de la tarjeta: el banco escribe la plata en positivo y el signo en la columna de
@@ -401,6 +404,13 @@ object StatementImport {
         } else {
             null
         }
+        // Cuando el banco no dice en qué cuota va, el total igual sale del precio y de la cuota del
+        // mes. Lo que no se sabe es el número, y eso no se inventa: la compra queda «en 6 cuotas» y
+        // las que faltan se cuentan con los cargos que vayan llegando. Sin esto, una compra en
+        // cuotas del estado de cuenta de Santander entraba como un gasto de una vez por el precio
+        // completo y «Cuotas por pagar» no la veía.
+        val total = cuota?.second
+            ?: if (direction == Direction.DEBIT) Installments.total(amount, origin?.let(::abs)) else null
         return Row(
             date = date,
             amount = amount,
@@ -408,9 +418,9 @@ object StatementImport {
             merchant = merchant,
             balance = balance,
             installmentNumber = cuota?.first,
-            installmentTotal = cuota?.second,
+            installmentTotal = total,
             // Un precio menor que la cuota de un mes es una columna mal leída, no una compra.
-            originAmount = origin?.let(::abs)?.takeIf { cuota != null && it >= amount },
+            originAmount = origin?.let(::abs)?.takeIf { total != null && it >= amount },
             rawText = line.joinToString(" · ") { it.trim() }.take(MAX_RAW_TEXT),
             isPayment = payment,
             // La descripción del banco también dice si la plata salió de una cuenta propia: eso no

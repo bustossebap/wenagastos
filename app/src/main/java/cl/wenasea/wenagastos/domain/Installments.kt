@@ -121,10 +121,7 @@ object Installments {
         null -> null
         is Cell.Progress -> cell.number to cell.total
         is Cell.Pending -> {
-            val total = origin
-                ?.takeIf { perCharge > 0L && it > perCharge && it % perCharge == 0L }
-                ?.div(perCharge)
-                ?.toInt()
+            val total = total(perCharge, origin)
             val number = total?.minus(cell.pending)
             if (total == null || number == null || total > MAX || number < 1 || number > total) {
                 null
@@ -132,6 +129,28 @@ object Installments {
                 number to total
             }
         }
+    }
+
+    /**
+     * En cuántas cuotas se compró, a partir del precio y de lo que se cobra cada mes.
+     *
+     * Es el único camino cuando el banco no escribe la cuota en ninguna celda: el estado de cuenta
+     * de la tarjeta Santander imprime **la fecha de compra** donde iría el `05/06`, así que la
+     * columna de cuotas no se puede leer. El precio y la cuota del mes sí están (`MONTO ORIGEN
+     * $ 26.990` y `VALOR CUOTA $ 4.498`), y de ahí salen las seis cuotas.
+     *
+     * El banco redondea la cuota, así que el precio casi nunca es múltiplo exacto —seis cuotas de
+     * 3.412 suman 20.472, dos pesos menos que los 20.474 de la compra, y tres de 9.998 suman cuatro
+     * pesos más que los 29.990—: se acepta hasta dos pesos por cuota de diferencia. Más que eso no
+     * es un redondeo, es otra columna mal leída, y se devuelve `null` antes que inventar una cuota.
+     */
+    fun total(perCharge: Long, origin: Long?): Int? {
+        if (perCharge <= 0L || origin == null || origin <= perCharge) return null
+        val total = ((origin.toDouble() / perCharge) + 0.5).toInt()
+        if (total !in 2..MAX) return null
+        val rest = origin - total * perCharge
+        val slack = total.toLong() * 2
+        return if (rest in -slack..slack) total else null
     }
 
     /**

@@ -77,6 +77,22 @@ class InstallmentsTest {
     }
 
     @Test
+    fun `el total sale del precio aunque el banco no escriba la cuota`() {
+        // El estado de cuenta de la tarjeta Santander imprime la fecha de compra donde iría el
+        // `05/06`: el único camino al número de cuotas es el precio contra la cuota del mes.
+        assertEquals(6, Installments.total(4_498L, 26_990L))
+        assertEquals(12, Installments.total(11_249L, 134_990L))
+        // El banco redondea: seis cuotas de 3.412 son dos pesos menos que la compra de 20.474.
+        assertEquals(6, Installments.total(3_412L, 20_474L))
+        // Lo que no es un redondeo es otra columna: 599.000 contra 50.000 son mil pesos de resto.
+        assertNull(Installments.total(50_000L, 599_000L))
+        // Una compra de una cuota no es una compra en cuotas.
+        assertNull(Installments.total(5_000L, 5_000L))
+        assertNull(Installments.total(0L, 600_000L))
+        assertNull(Installments.total(50_000L, null))
+    }
+
+    @Test
     fun `la ficha de la fila dice en que cuota va y cuanto queda`() {
         val cuota = charge(number = 3, total = 12, perCharge = 50_000L)
 

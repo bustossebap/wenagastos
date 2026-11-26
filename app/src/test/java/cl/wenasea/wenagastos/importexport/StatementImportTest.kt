@@ -305,6 +305,40 @@ class StatementImportTest {
     }
 
     @Test
+    fun `el estado de cuenta de la tarjeta cobra la cuota del mes y no el precio`() {
+        // Santander imprime la **fecha de compra** donde iría la cuota (`05/06/2026`), así que no hay
+        // `05/06` que leer y la fila entraba por el precio completo —26.990 en vez de los 4.498 que
+        // se cobraron— mes tras mes, sin cuota. El precio y la cuota del mes están en columnas
+        // propias y de ahí salen las seis cuotas.
+        val sheet = read(
+            "LUGAR DE OPERACIÓN;FECHA DE OPERACIÓN;DESCRIPCIÓN OPERACIÓN O COBRO;" +
+                "MONTO ORIGEN OPERACIÓN O COBRO;MONTO TOTAL A PAGAR;CARGO DEL MES NºCUOTA;" +
+                "VALOR CUOTA MENSUAL\r\n" +
+                ";09/06/26;MERCADO PAGO 4 TCOM PRECIO 0,00 %;$ 26.990;$ 26.990;05/06/2026;$4.498\r\n" +
+                // El redondeo del banco: seis cuotas de 3.412 son dos pesos menos que la compra.
+                ";01/07/26;MERCADOPAGO *MERCADOL PRECIO 0,00 %;$ 20.474;$ 20.474;04/06/2026;$3.412\r\n" +
+                // Una compra sin cuotas trae vacías las columnas del precio: vale lo del mes.
+                "SANTIAGO;24/09/26;APU MARKET;;;;$2.650\r\n",
+        )
+
+        val compra = sheet.rows[0]
+        assertEquals(4_498L, compra.amount)
+        assertEquals(Direction.DEBIT, compra.direction)
+        // En qué cuota va no lo dice el banco: se deja sin número antes que inventarlo.
+        assertNull(compra.installmentNumber)
+        assertEquals(6, compra.installmentTotal)
+        assertEquals(26_990L, compra.originAmount)
+
+        assertEquals(3_412L, sheet.rows[1].amount)
+        assertEquals(6, sheet.rows[1].installmentTotal)
+
+        val suelta = sheet.rows[2]
+        assertEquals(2_650L, suelta.amount)
+        assertNull(suelta.installmentTotal)
+        assertNull(suelta.originAmount)
+    }
+
+    @Test
     fun `las cuotas pendientes de falabella se leen con el precio de la compra`() {
         // Falabella no dice en qué cuota va: dice cuántas faltan. Con el precio de la compra y la
         // cuota del mes se deduce igual (`MONTO 600.000` / `VALOR CUOTA 50.000` = 12 cuotas).

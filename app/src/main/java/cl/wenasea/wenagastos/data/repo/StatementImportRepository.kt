@@ -501,7 +501,11 @@ class StatementImportRepository(
         // comercio, sólo si al movimiento le faltaba uno.
         val merchant = row.merchant.takeIf { it.isNotEmpty() && !MerchantQuality.isGeneric(it) }
         val learned = merchant?.takeIf { MerchantQuality.isGeneric(existing.merchantRaw) }
-        if (!transfer && learned == null) return null
+        // La cuota es el otro motivo: el aviso del banco no la trae y la cartola sí, así que
+        // reimportar la cartola es como se arregla un movimiento que se anotó sin ella —y sin eso,
+        // volver a importar un estado de cuenta no cambiaría nada de lo que ya estaba—.
+        val cuota = row.installmentTotal != null && row.installmentTotal != existing.installmentTotal
+        if (!transfer && learned == null && !cuota) return null
         return existing.copy(
             merchantRaw = learned ?: existing.merchantRaw,
             merchantNorm = learned?.lowercase() ?: existing.merchantNorm,

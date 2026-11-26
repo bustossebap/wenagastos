@@ -121,6 +121,32 @@ class StatementImportRepositoryTest {
     }
 
     @Test
+    fun `la cartola le pone la cuota al movimiento que ya estaba anotado`() = runBlocking {
+        // Reimportar el estado de cuenta de la tarjeta tiene que servir para arreglar lo que entró
+        // sin cuota: el mismo gasto del mes, ahora con las seis cuotas y el precio de la compra.
+        movements.seed(push(4_498L, Direction.DEBIT, "MERCADO PAGO 4 TCOM", hour = 9, pending = false))
+
+        val report = repository.import(
+            accountId,
+            sheet(
+                "LUGAR DE OPERACIÓN;FECHA DE OPERACIÓN;DESCRIPCIÓN OPERACIÓN O COBRO;" +
+                    "MONTO ORIGEN OPERACIÓN O COBRO;MONTO TOTAL A PAGAR;CARGO DEL MES NºCUOTA;" +
+                    "VALOR CUOTA MENSUAL\r\n" +
+                    ";18/11/26;MERCADO PAGO 4 TCOM PRECIO 0,00 %;$ 26.990;$ 26.990;05/06/2026;$4.498\r\n",
+            ),
+        )
+
+        assertEquals(0, report.added)
+        assertEquals(1, report.repeated)
+        assertEquals(1, report.completed)
+        val completado = stored().single()
+        assertEquals(4_498L, completado.amount)
+        assertEquals(6, completado.installmentTotal)
+        assertNull(completado.installmentNumber)
+        assertEquals(26_990L, completado.originAmount)
+    }
+
+    @Test
     fun `la cartola completa el movimiento que el aviso dejo sin comercio`() = runBlocking {
         movements.seed(push(12_000L, Direction.CREDIT, "Transferencia recibida", hour = 20, pending = true))
 
