@@ -255,6 +255,32 @@ class CaptureEngineTest {
     }
 
     @Test
+    fun `avisa lo que anota y no lo que ya estaba`() {
+        runBlocking {
+            val avisos = mutableListOf<TransactionEntity>()
+            val spy = CaptureEngine(
+                TransactionRepository(txDao),
+                AccountRepository(accounts),
+                CategoryRepository(categories),
+                rulesRepo,
+                CaptureLogRepository(logDao),
+                onSaved = { avisos += it },
+            )
+
+            assertEquals(CaptureOutcome.SAVED, spy.handle(notif(text = compraDebito)))
+            assertEquals(1, avisos.size)
+            assertEquals(23_450L, avisos.single().amount)
+            assertEquals("JUMBO COSTA", avisos.single().merchantRaw)
+            // El id de la fila guardada: sin él la notificación no tiene con qué ser única.
+            assertTrue(avisos.single().id > 0)
+
+            // El mismo aviso otra vez es duplicado: no hay nada nuevo que anunciar.
+            assertEquals(CaptureOutcome.DUPLICATE, spy.handle(notif(text = compraDebito)))
+            assertEquals(1, avisos.size)
+        }
+    }
+
+    @Test
     fun `otro banco con el mismo monto en la misma ventana se descarta`() {
         runBlocking {
             assertEquals(CaptureOutcome.SAVED, engine.handle(notif(text = compraDebito)))

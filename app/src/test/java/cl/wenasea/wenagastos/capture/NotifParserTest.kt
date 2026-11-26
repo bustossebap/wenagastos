@@ -232,6 +232,32 @@ class NotifParserTest {
     }
 
     @Test
+    fun `rechaza la promo de mercado credito que igual trae monto`() {
+        // El aviso real del 24-11-2026: se estaba anotando como gasto de $3.000.
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "com.mercadopago.wallet",
+                "Mercado Pago",
+                "$3.000 de regalo. Compra en Mercado Libre y obtén $3.000 de regalo " +
+                    "pagando con Mercado Crédito.",
+            ),
+        )
+    }
+
+    @Test
+    fun `una compra en una tienda de regalos sigue siendo un gasto`() {
+        // El filtro busca «de regalo», no «regalo»: una tienda con ese nombre es plata que salió.
+        val n = parsed(
+            packageName = "cl.santander.smartphone",
+            title = "Compra con tarjeta",
+            text = "Compraste $15.000 en REGALOS EL SOL con tu tarjeta de débito terminada en 4321",
+        )
+
+        assertEquals(15_000L, n.amount)
+    }
+
+    @Test
     fun `rechaza avisos sin monto en pesos`() {
         assertEquals(
             "Es un saldo, no un movimiento",

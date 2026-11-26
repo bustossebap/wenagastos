@@ -53,6 +53,14 @@ object NotifParser {
         Regex("""(actualizamos|nueva\s+version|mantencion|mantenimiento)""", RegexOption.IGNORE_CASE),
         Regex("""(agregaste|agregamos|bloqueaste|desbloqueaste)\s+tu\s+tarjeta""", RegexOption.IGNORE_CASE),
         Regex("""(promocion|beneficio|descuento\s+exclusivo|sorteo)""", RegexOption.IGNORE_CASE),
+        // Promociones que igual traen un monto y ninguna de las palabras de arriba: «$3.000 de
+        // regalo. Compra en Mercado Libre y obtén $3.000 de regalo pagando con Mercado Crédito»
+        // (MercadoPago, 24-11-2026) entraba como gasto de $3.000. Se busca «de regalo» y no
+        // «regalo» a secas: una compra en una tienda que se llame «Regalos» es un gasto real.
+        Regex("""\bde\s+regalo\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(obten|obtene|obtienes)\s+\$""", RegexOption.IGNORE_CASE),
+        Regex("""\bganaste\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcupon\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(tu\s+clave|clave\s+de\s+acceso)\b""", RegexOption.IGNORE_CASE),
     )
 

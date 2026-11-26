@@ -192,6 +192,7 @@ fun WenagastosNavHost() {
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onOpenRules = { navController.navigate(Routes.RULES) },
+                    onOpenDiagnostics = { navController.navigate(Routes.CAPTURE) },
                 )
             }
             composable(Routes.RULES) {

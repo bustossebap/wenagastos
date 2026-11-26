@@ -27,8 +27,9 @@ import cl.wenasea.wenagastos.capture.NotificationAccess
  * Va en papel con la tecla de terracota al canto, no en `errorContainer`: el rosado teñía la
  * tarjeta entera y no era de la paleta.
  *
- * Esta es la única puerta a [onOpenDiagnostics] desde que Ajustes dejó de tener su sección de
- * captura: el caso de uso es justamente «no me llega nada», y ahí se ven los últimos avisos.
+ * Esta tarjeta solo existe con la captura **apagada**, que es cuando el diagnóstico explica algo.
+ * Con la captura andando, la puerta a [onOpenDiagnostics] es *Ajustes → Avisos de los bancos*
+ * (antes Ajustes no tenía ninguna, así que la pantalla quedaba fuera de alcance).
  */
 @Composable
 fun CaptureOffCard(

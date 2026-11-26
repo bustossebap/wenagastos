@@ -39,6 +39,7 @@ import cl.wenasea.wenagastos.ui.common.VmFactories
 @Composable
 fun SettingsScreen(
     onOpenRules: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val container = LocalContainer.current
@@ -172,6 +173,23 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionHeader(title = "Avisos de los bancos")
+                    Text(
+                        text = "El texto crudo de lo que publicaron las apps de tus bancos y qué " +
+                            "hizo la app con cada aviso. Es la pantalla que explica por qué un " +
+                            "gasto no se anotó: si el banco no avisó, ahí no hay nada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    TextButton(onClick = onOpenDiagnostics) { Text("Ver últimos avisos") }
                 }
             }
         }

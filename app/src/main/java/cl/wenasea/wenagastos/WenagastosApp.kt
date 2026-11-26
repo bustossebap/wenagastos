@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import cl.wenasea.wenagastos.capture.AppLookup
 import cl.wenasea.wenagastos.capture.CaptureEngine
+import cl.wenasea.wenagastos.capture.MovementNotifier
 import cl.wenasea.wenagastos.data.Seeder
 import cl.wenasea.wenagastos.data.local.BackupStamp
 import cl.wenasea.wenagastos.data.local.DbEncryption
@@ -144,9 +145,14 @@ class AppContainer(application: Application) {
     /** Bloqueo al abrir: estado en memoria, valor inicial en `SharedPreferences`. */
     val appLock = AppLockState(application)
 
+    /** El aviso de la barra que confirma lo que [capture] anotó solo. */
+    private val notifications by lazy { MovementNotifier(application, categories) }
+
     /** Motor que traduce notificaciones del banco en movimientos. */
     val capture by lazy {
-        CaptureEngine(transactions, accounts, categories, rules, captureLogs)
+        CaptureEngine(transactions, accounts, categories, rules, captureLogs) {
+            notifications.show(it)
+        }
     }
 
     /**

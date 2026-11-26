@@ -45,6 +45,13 @@ class CaptureEngine(
     private val categories: CategoryRepository,
     private val rules: MerchantRuleRepository,
     private val logs: CaptureLogRepository,
+    /**
+     * Se llama con cada movimiento **nuevo** que la captura anota: no con los duplicados ni con
+     * los que solo completan una fila que ya estaba. En la app es el aviso de la barra
+     * (`MovementNotifier`); en las pruebas, un capturador para mirar qué se anunció. Suspende
+     * porque el aviso resuelve el nombre de la categoría antes de dibujarse.
+     */
+    private val onSaved: suspend (TransactionEntity) -> Unit = {},
 ) {
 
     private data class AccountChoice(
@@ -117,28 +124,27 @@ class CaptureEngine(
             return CaptureOutcome.MERGED
         }
 
-        val savedId = transactions.save(
-            TransactionEntity(
-                accountId = choice.account.id,
-                occurredAt = parsed.occurredAt,
-                amount = parsed.amount,
-                direction = parsed.direction,
-                merchantRaw = parsed.merchant,
-                merchantNorm = parsed.merchant.lowercase(),
-                categoryId = categoryId,
-                status = status,
-                isExpense = parsed.direction == Direction.DEBIT && !parsed.isTransfer,
-                isTransfer = parsed.isTransfer,
-                notes = notes,
-                source = if (source == BankSource.WALLET) {
-                    TransactionSource.WALLET
-                } else {
-                    TransactionSource.NOTIFICATION
-                },
-                rawText = parsed.rawText,
-                dedupeHash = hash,
-            ),
+        val movement = TransactionEntity(
+            accountId = choice.account.id,
+            occurredAt = parsed.occurredAt,
+            amount = parsed.amount,
+            direction = parsed.direction,
+            merchantRaw = parsed.merchant,
+            merchantNorm = parsed.merchant.lowercase(),
+            categoryId = categoryId,
+            status = status,
+            isExpense = parsed.direction == Direction.DEBIT && !parsed.isTransfer,
+            isTransfer = parsed.isTransfer,
+            notes = notes,
+            source = if (source == BankSource.WALLET) {
+                TransactionSource.WALLET
+            } else {
+                TransactionSource.NOTIFICATION
+            },
+            rawText = parsed.rawText,
+            dedupeHash = hash,
         )
+        val savedId = transactions.save(movement)
         if (parsed.isTransfer) linkTransferLegs(savedId)
 
         val outcome = if (status == TransactionStatus.CONFIRMED) {
@@ -147,6 +153,9 @@ class CaptureEngine(
             CaptureOutcome.PENDING
         }
         log(raw, source, outcome, describe(parsed, choice))
+        // El aviso de la barra es cortesía: si falla, el movimiento ya está guardado y la bitácora
+        // ya lo anotó, así que no puede tumbar la captura.
+        runCatching { onSaved(movement.copy(id = savedId)) }
         return outcome
     }
 

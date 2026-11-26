@@ -13,7 +13,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 ./gradlew :app:assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # instala en el dispositivo conectado por adb
-./gradlew :app:testDebugUnitTest      # 339 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, saldos, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, contraste de la paleta y modo de color
+./gradlew :app:testDebugUnitTest      # 359 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, saldos, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
 # Con el teléfono y el emulador conectados a la vez hay que elegir uno: `ANDROID_SERIAL=<serial>`
 # (los seriales salen de `adb devices -l`). Sin él, Gradle instala el APK y corre las pruebas en
 # los dos, y el `adb` de los otros comandos se niega a adivinar.
@@ -47,6 +47,27 @@ El aviso lo publica `com.android.shell`, así que el resultado depende del texto
 Ojo con el `$`: hay que escaparlo dentro de la comilla que recibe el teléfono, si no el shell local lo
 come y el aviso llega cortado (`text=Compraste`), lo que termina como *no es un movimiento* en el
 diagnóstico. Los caminos difíciles (duplicados, traspaso Wallet → banco) están cubiertos por los tests.
+
+Si el aviso se anotó, además aparece en la barra: **Wenagastos · FARMACIA AHUMADA · Salud · -$7.890**
+(canal *Movimientos anotados*, `MovementNotifier`). El título es el nombre de la app, no «Gasto
+anotado»: en la cortina este aviso convive con el del mismo banco y hay que distinguirlos de un
+vistazo. La descripción lleva el signo (`-` gasto, `+` ingreso) y, si quedó por revisar, termina en
+*· Por revisar*. Se anuncia solo lo nuevo: repetir el mismo
+`cmd notification post` sale *duplicado* en el diagnóstico y la barra no cambia. En Android 13 o más
+el permiso de avisos se pide una vez al abrir la app, y solo si el acceso a notificaciones ya está
+encendido; si se negó, la captura sigue anotando en silencio y el permiso se vuelve a conceder en
+los Ajustes del sistema. En la pantalla de bloqueo lo decide **el teléfono**, no la app: el aviso
+lleva las dos versiones (`vis=0`, la privada, y la pública con título *Nuevo movimiento*), pero desde
+Android 11 `setLockscreenVisibility` no tiene efecto. Con *Mostrar contenido sensible* encendido —el
+ajuste del A34, `lock_screen_allow_private_notifications=1`— se lee la línea completa **con el
+monto**; el texto genérico aparece solo con *Ocultar contenido sensible*. La captura de la pantalla
+de bloqueo sigue **NO VERIFICADA**: el A34 en AOD no despierta desde `adb` (`input keyevent 26` no
+enciende la pantalla con el sensor de proximidad tapado), así que hay que encenderlo con el botón, a
+mano, y mirar.
+
+```bash
+adb shell dumpsys notification --noredact | grep -A4 'movimientos'   # canal y último texto
+```
 
 ### Probar export y respaldo
 
@@ -124,6 +145,39 @@ Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y e
 **Cuotas por pagar.** Las 6 compras en cuotas de la CMR tienen que sumar **$177.829** por pagar.
 
 Si algo sale mal, *Ajustes → Datos → Deshacer la última* borra lo que escribió la última importación y su corte; se corrige y se vuelve a importar.
+
+### Probar las compras en cuotas de la tarjeta Santander
+
+El estado de cuenta de esa tarjeta imprime **la fecha de compra** en la columna de la cuota
+(`05/06/2026`), así que la cuota se deduce del precio y de lo que se cobró (`Installments.total`).
+En la cartola de noviembre son **8 compras** —de $26.990 a $134.990— que antes entraban con el
+precio completo y sin cuota.
+
+1. **Los fantasmas primero.** En *Movimientos* de la tarjeta están las 8 compras dos veces: una con
+   el precio completo (`MERCADO PAGO 4 TCOM 26.990`, `CHILE VAPO SPA 134.990`, …) y otra con lo que
+   se cobró (`4.498`, `11.249`, …). Reimportar no borra la del precio completo, porque el monto no
+   calza: se van con **Ajustes → Datos → Deshacer la última**, una vez por cada importación vieja
+   (borra en bloque solo lo que escribió esa importación —filas `CSV` de ese minuto— y su corte de
+   saldo; lo que entró por aviso y lo corregido a mano no se toca). Borrar la cuenta no sirve: la FK
+   `transactions.accountId` es `CASCADE`, así que se lleva el historial, y por eso la app archiva la
+   cuenta en vez de borrarla cuando tiene movimientos.
+2. **Importar el estado de cuenta**: las 8 quedan con su cuota —«en 6 cuotas», «en 12 cuotas»— y el
+   precio de la compra a la vista. Del estado de cuenta el banco **solo deja descargar el PDF**, y ese
+   pierde la fila del pago porque viene desalineada; el `.xlsx` que sí la trae lo arma uno a mano
+   copiando la tabla de *Últimos movimientos* del sitio, así que la app depende de esa copia.
+3. *Cuotas por pagar* suma **$256.811** por esas 8 después del primer cargo.
+4. Importar el mismo estado de cuenta otra vez deja el mes igual: los cargos ya anotados se
+   reclaman y solo se les agrega la cuota que les faltaba.
+
+### Probar el Excel de «últimos movimientos» de la CMR
+
+Ese `.xlsx` no lo entrega el banco: lo arma uno a mano copiando la tabla del sitio. Al copiarla
+**no** se copia el bloque *Pendientes de confirmación* de arriba: son avisos con el monto antes de
+confirmarse. En el archivo del 26-11, cinco de las ocho filas se cruzan solas al importar (Microsoft
+9.990, Bicicletas 2.960 y 1.390, Minimarket 2.200, Uber Eats 8.534), pero las tres de **Red
+Movilidad** entraron a **700** y la buena es **815**: el cruce de la cartola exige monto exacto, así
+que copiar el bloque deja **$2.130 de más** (3 × 700 *además* de 3 × 815) y reimportar no lo
+corrige. Se copia solo el bloque confirmado.
 
 ### Probar el cifrado
 
