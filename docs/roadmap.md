@@ -1,0 +1,174 @@
+# Roadmap — Wenagastos
+
+Hoja de ruta viva del proyecto. Cada tarea lista **solo el contexto que necesita**: no hay
+que leer documentos completos ni la auditoría histórica.
+
+- Lo que está en curso y lo último verificado: [`docs/estado.md`](estado.md).
+- La crónica de lo hecho, fase por fase: [`docs/fases.md`](fases.md).
+- Recetas manuales: [`docs/pruebas.md`](pruebas.md).
+
+## Estado de partida
+
+- Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
+  `origin/main`.
+- Suite JVM: **378 pruebas, 0 fallas**. Lint: **0 errores, 28 warnings**.
+- Release minificado (R8 + `shrinkResources`, 9,1 MB) pero **unsigned**: todavía no se
+  firma ni se instala tal cual.
+- Smoke visual aprobado en el emulador `wena36`, con importación `.xls` real y temas
+  claro/oscuro.
+- No rehacer los lotes 0–6 de la auditoría: el código ya los tiene.
+
+## Inventario documental
+
+| Documento | Rol | Regla |
+|---|---|---|
+| `README.md` | Entrada: qué es, cómo se compila, tabla de fases, problemas conocidos | Resumen y enlaces; no repite la crónica ni el roadmap |
+| `docs/roadmap.md` | Este archivo: R1–R4, backlog y dependencias | Única fuente del orden de trabajo |
+| `docs/estado.md` | El “ahora”: fase en curso, último verificado, hechos del código | Instantánea; techo de ~120 líneas |
+| `docs/fases.md` | Crónica histórica y justificación de cada fase | No cargar por defecto; no reescribir su pasado |
+| `docs/pruebas.md` | Recetas manuales por escenario | Se lee solo al probar ese escenario |
+| `docs/diseno.md` | Sistema visual | Cambios de diseño, no de roadmap |
+
+Cada dato vive en un solo documento. Si algo se repite, se corrige el que lo posee y se
+borra la copia.
+
+## Reglas de sesión
+
+- Leer solo el bloque de la tarea asignada; no cargar la auditoría ni `docs/fases.md`
+  completos.
+- No mezclar tareas: documentación, A34, 9.4, 9.7 y 9.8 son sesiones distintas.
+- Antes de tocar código, correr `./gradlew :app:testDebugUnitTest` con JDK 21. Si Gradle
+  responde `UP-TO-DATE` tras una edición: `./gradlew --stop && ./gradlew ... --no-daemon`.
+- No commitear `.kilo/` ni planes de sesión.
+- Si una tarea no se puede cerrar por falta de teléfono o por una decisión pendiente,
+  detenerse y reportar.
+- Nunca correr `connectedDebugAndroidTest` en el A34: desinstala la app y borra la base
+  cifrada y la llave del Keystore. Solo en `emulator-5554`.
+
+## Orden y contexto mínimo
+
+### R0 — Cuadrar documentación (hecho)
+
+Se corrigieron las once contradicciones de la auditoría y este archivo pasó a ser la hoja
+de ruta canónica:
+
+- **D1** `README.md`: 9.5b ya está en *Reportes*; solo falta verlo en el A34.
+- **D2** `README.md`: el `.xls` viejo se lee desde 8.6; la conversión queda solo para
+  BIFF5, libros con contraseña y fórmula de texto.
+- **D3** `README.md`: el CMR en PDF sin cabecera se lee desde 8.5.
+- **D4** `README.md`: `+ Agregar movimiento` va bajo los chips, no al final.
+- **D5** `README.md`: release R8 de 9,1 MB; ABI splits sigue opcional.
+- **D6** `docs/estado.md`: 8777 ya está importada; no falta ninguna cuenta.
+- **D7** `docs/estado.md`: el release sale **unsigned**, no firmado con debug.
+- **D8** `README.md`: se quitaron los conteos históricos; el actual es 378 y vive en
+  `docs/estado.md` y `docs/pruebas.md`.
+- **D9** `docs/estado.md`: `versionCode 7` / `versionName 0.6.1` se dejan como están a
+  propósito; bump y firma se deciden en el release.
+- **D10** `README.md`: `## Siguiente` se recortó a un resumen con enlace a este archivo.
+- **D11** `docs/fases.md`: la Fase 8.2 queda anotada como superada por la 8.6.
+
+Aceptación cumplida: `docs/roadmap.md` existe, README y `docs/estado.md` apuntan a él, no
+quedan contradicciones y no se tocó código.
+
+### R1 — Puerta A34: captura y verificación pendiente
+
+**Contexto mínimo:** `docs/estado.md` → *Ahora*, *Pendientes vigentes*, *Próximos pasos*;
+`docs/pruebas.md` → recetas de traspasos, desglose, cuotas y borrado. Código solo si hay
+un fallo reproducible.
+
+**Tareas:**
+
+1. Leer en el A34 *Ajustes → Avisos de los bancos → Ver últimos avisos*.
+2. Resolver los dos fallos de captura: la compra CMR del 28-11 que no se anotó y la promo
+   de Black Friday de MercadoPago que entró como gasto. Agregar el texto literal de la
+   promo al filtro de ruido.
+3. Revisar los **8 movimientos por revisar**.
+4. Verificar en el A34:
+   - 9.6 segunda mitad: traspasos como traspasos y patas enlazadas.
+   - 9.5b: Fijos / Variables / Ahorros en *Saldos* y *Reportes*.
+   - 9.3: *Cuotas por pagar* con $177.829.
+   - Aviso de la barra.
+   - *Borrar movimientos* con respaldo previo: el saldo vuelve al cierre y las otras
+     cuentas no cambian.
+
+**Aceptación:** captura real sin falsos positivos conocidos; 9.6, 9.5b y 9.3
+verificados; borrado probado con respaldo. Si no hay teléfono, detenerse y reportar.
+
+### R2 — 9.4: saldo corrido del mes
+
+**Contexto mínimo:** `docs/estado.md` (9.4), `ui/ledger/LedgerViewModel.kt`,
+`ui/movements/MovementsScreen.kt`, `domain/Ledger.kt`, `domain/Balances.kt`,
+`data/local/dao/AccountSnapshotDao.kt`, `data/local/dao/TransactionDao.kt`,
+`docs/pruebas.md`.
+
+**Decisiones antes de código:**
+
+- Solo se muestra saldo **por cuenta**; “Todas” no tiene saldo.
+- En tarjeta de crédito, el “saldo” es **deuda** (signo y texto propios).
+- El saldo es `snapshot + movimientos confirmados posteriores`, recortado al mes visible.
+- Sin snapshot, no inventar cero: mostrar “Sin saldo”.
+
+**Alcance:** el flujo de Movimientos debe observar `account_snapshots`; el cálculo va en
+`domain`, no en el composable. No duplicar reglas de `domain/Spending.kt`.
+
+**Aceptación:** con una cuenta seleccionada, el encabezado muestra el saldo corrido del
+mes; cambiar mes o movimiento lo actualiza; “Todas” no muestra saldo; la tarjeta muestra
+deuda; sin snapshot muestra “Sin saldo”. Tests de dominio y ViewModel; receta manual en
+el A34.
+
+### R3 — 9.7: reportes por cuenta
+
+**Contexto mínimo:** `docs/estado.md` (9.7), `ui/reports/ReportsViewModel.kt`,
+`ui/reports/ReportsScreen.kt`, `domain/Reports.kt`, `domain/Spending.kt`,
+`domain/Balances.kt`. Depende de 9.5b verificado.
+
+**Alcance:** reutilizar el desglose de 9.5b con un parámetro de cuenta; no duplicar reglas
+ni crear un motor nuevo. UI: filtro por cuenta en Reportes, conservando “Todas”.
+
+**Aceptación:** los totales por cuenta coinciden con Movimientos/Saldos para el mismo
+alcance; “Todas” conserva el comportamiento actual; tests de dominio y captura manual.
+
+### R4 — 9.8: gastos fijos recurrentes y proyección
+
+**Contexto mínimo:** `docs/estado.md` (9.8), `domain/Reports.kt`, `domain/Spending.kt`,
+`domain/Installments.kt`, `ui/reports/ReportsScreen.kt`,
+`ui/reports/ReportsViewModel.kt`, `data/local/entity/Entities.kt`. Depende de 9.7.
+
+**Alcance:** identificar gastos fijos recurrentes y proyectar meses futuros; no duplicar
+la naturaleza FIJO de categoría. Debe definirse con datos reales antes de codificar.
+
+**Aceptación:** una proyección explicable con supuestos visibles; no altera los totales
+históricos; tests de cálculo.
+
+## Backlog (no iniciar sin pedido)
+
+- **7.1:** notificación local unos días antes del `paymentDay`.
+- **5.2:** captura por SMS, solo si se confirma que el banco manda SMS de movimientos
+  (Banco Falabella no los manda).
+- **Release:** decidir `versionCode` / `versionName` (hoy 7 / 0.6.1), firmar el APK/AAB,
+  verificar la release en el A34, locale split (`AppBundleLocaleChanges`),
+  `DataExtractionRules` y el `StaticFieldLeak` de `SettingsViewModel`.
+- **ABI splits / tamaño del APK**, solo si se distribuye a más dispositivos.
+- **Auditoría opcional:** 3C tokenizer PDF, 4B dividir pantallas, E12 campos persistidos.
+- **`.kilo/`:** commitear o ignorar; no afecta el roadmap.
+
+## Dependencias
+
+- R0 está cerrado; no depende de código.
+- R1 es puerta manual antes de R2: puede revelar diferencias en 9.5b/9.6 que cambian los
+  números de 9.4.
+- R2 necesita decisiones de alcance; R3 depende de 9.5b verificado; R4 depende de R3.
+- R0/R1 pueden ir en sesiones separadas; no mezclar con R2.
+
+## Cómo empezar una sesión
+
+Las sesiones nuevas leen este archivo, no la auditoría. Para una tarea concreta:
+
+```text
+Trabaja en /Users/wenasea/Documents/GitHub/wenagastos.
+Lee docs/roadmap.md y ejecuta únicamente [R1|R2|R3|R4].
+No leas el informe de auditoría salvo que esta tarea lo indique.
+Contexto mínimo: [pegar el bloque de la tarea].
+No rehagas los lotes 0–6, no commitees .kilo/ y no avances a la tarea siguiente.
+Al terminar reporta archivos, pruebas y bloqueos.
+```
