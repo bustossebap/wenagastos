@@ -1,7 +1,6 @@
 package cl.wenasea.wenagastos.data.repo
 
-import cl.wenasea.wenagastos.capture.CategoryPick
-import cl.wenasea.wenagastos.capture.MerchantQuality
+import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.AccountSnapshotEntity
 import cl.wenasea.wenagastos.data.local.entity.Direction
@@ -10,11 +9,10 @@ import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionSource
 import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
 import cl.wenasea.wenagastos.domain.Dates
-import cl.wenasea.wenagastos.domain.Money
+import cl.wenasea.wenagastos.domain.MerchantQuality
 import cl.wenasea.wenagastos.domain.opposite
 import cl.wenasea.wenagastos.importexport.StatementImport
 import cl.wenasea.wenagastos.importexport.StatementSummary
-import java.time.LocalDate
 
 /**
  * Lo que dejó una importación, con los números que hacen falta para confiar en ella: cuántos
@@ -29,7 +27,6 @@ data class StatementReport(
     /** Movimientos que existían a medias y la cartola completó con el nombre. */
     val completed: Int,
     val balance: Long?,
-    val balanceDate: LocalDate?,
     val snapshotSaved: Boolean,
     /** Filas que no eran movimientos: títulos, totales, líneas en blanco. */
     val skipped: Int,
@@ -67,106 +64,7 @@ data class StatementReport(
      * el reporte en vez de callarla: el archivo la traía.
      */
     val ignoredSummary: Long? = null,
-) {
-
-    /** El resumen que se muestra al terminar, en el mismo tono que el resto de la app. */
-    fun describe(): String = buildString {
-        when {
-            added == 0 && repeated == 0 -> append("No encontré movimientos en esta cartola.")
-            added == 0 -> append("Nada nuevo: los movimientos ya estaban anotados.")
-            added == 1 -> append("Anoté 1 movimiento.")
-            else -> append("Anoté $added movimientos.")
-        }
-        if (added > 0 && repeated > 0) {
-            append(" ")
-            append(if (repeated == 1) "Uno ya estaba anotado." else "$repeated ya estaban anotados.")
-        }
-        if (completed > 0) {
-            append(" Completé el comercio de ")
-            append(if (completed == 1) "1 que estaba a medias." else "$completed que estaban a medias.")
-        }
-        if (pending > 0) {
-            append(" ")
-            append(if (pending == 1) "1 quedó por revisar." else "$pending quedaron por revisar.")
-        }
-        if (payments > 0) {
-            append(" ")
-            append(
-                if (payments == 1) {
-                    "El pago de la tarjeta quedó como traspaso, no como ingreso."
-                } else {
-                    "Los $payments pagos de la tarjeta quedaron como traspaso, no como ingreso."
-                },
-            )
-        }
-        if (transfers > 0) {
-            append(" ")
-            append(
-                if (transfers == 1) {
-                    "1 movimiento era un traspaso entre tus cuentas: no suma en gastos ni en ingresos."
-                } else {
-                    "$transfers movimientos eran traspasos entre tus cuentas: " +
-                        "no suman en gastos ni en ingresos."
-                },
-            )
-        }
-        if (linked > 0) {
-            append(" ")
-            append(
-                if (linked == 1) {
-                    "Enlacé el traspaso con su otra pata."
-                } else {
-                    "Enlacé $linked traspasos con su otra pata."
-                },
-            )
-        }
-        if (skipped > 0) {
-            append(" Salteé ")
-            append(if (skipped == 1) "1 fila" else "$skipped filas")
-            append(" que no eran movimientos.")
-        }
-        append(" ")
-        if (balanceFromSummary && balance != null) {
-            // Una tarjeta no informa saldo: la deuda la dice el resumen del banco, y es la que
-            // deja el corte.
-            append("El banco dice que la tarjeta debe ${Money.format(-balance)}. ")
-            append(
-                if (snapshotSaved) {
-                    "Quedó como corte de la cuenta."
-                } else {
-                    "Ese corte no es más nuevo que el que ya tenía."
-                },
-            )
-        } else {
-            append(
-                when {
-                    balance == null -> "La cartola no traía saldo."
-                    snapshotSaved -> "El saldo que informa quedó como corte de la cuenta."
-                    else -> "El saldo que informa no es más nuevo que el corte que ya tenía la cuenta."
-                },
-            )
-        }
-        if (ignoredSummary != null) {
-            append(" El resumen dice que se deben ${Money.format(ignoredSummary)}")
-            append(", pero esta cuenta no es una tarjeta: no lo anoté como su saldo.")
-        }
-        if (learnedLimit != null) {
-            append(" El cupo de la tarjeta quedó en ${Money.format(learnedLimit)}")
-            if (limitBefore != null) append(", antes ${Money.format(limitBefore)}")
-            append(": lo dice el banco.")
-        }
-        if (learnedStatementDay != null) {
-            append(" Anoté que la facturación corta el día $learnedStatementDay")
-            if (statementDayBefore != null) append(" (antes decía el $statementDayBefore)")
-            append(".")
-        }
-        if (learnedPaymentDay != null) {
-            append(" La factura vence el día $learnedPaymentDay")
-            if (paymentDayBefore != null) append(" (antes decía el $paymentDayBefore)")
-            append(".")
-        }
-    }
-}
+)
 
 /**
  * Lo que quedó al deshacer una importación: cuántos movimientos se borraron, cuántos se dejaron
@@ -177,22 +75,7 @@ data class UndoReport(
     /** Los que se quedan: la cartola los anotó, pero después alguien los corrigió. */
     val kept: Int,
     val balanceForgotten: Boolean,
-) {
-
-    fun describe(): String = buildString {
-        when {
-            removed == 0 -> append("No borré ningún movimiento.")
-            removed == 1 -> append("Borré 1 movimiento de la última cartola.")
-            else -> append("Borré $removed movimientos de la última cartola.")
-        }
-        if (kept > 0) {
-            append(" ")
-            append(if (kept == 1) "Dejé 1 que revisaste" else "Dejé $kept que revisaste")
-            append(": eso ya no es lo que decía el archivo.")
-        }
-        append(if (balanceForgotten) " También olvidé el saldo de cierre que traía." else "")
-    }
-}
+)
 
 /**
  * Escribe en la base lo que [StatementImport] leyó de la cartola.
@@ -254,13 +137,55 @@ class StatementImportRepository(
         val ignoredSummary = summary
             ?.let { it.debt ?: it.billed }
             ?.takeIf { account?.kind != AccountKind.CREDIT }
+        val rows = saveRows(accountId, isCard, sheet)
+        val linked = linkTransferLegs(rows.legs)
+        val snapshot = saveSnapshot(accountId, sheet, card, origin, now)
+        val learned = learnCardTerms(account, card)
+
+        StatementReport(
+            added = rows.added,
+            repeated = rows.repeated,
+            pending = rows.pending,
+            completed = rows.completed,
+            balance = snapshot.balance,
+            snapshotSaved = snapshot.saved,
+            skipped = sheet.skipped,
+            payments = rows.payments,
+            transfers = rows.transfers,
+            linked = linked,
+            balanceFromSummary = snapshot.fromSummary,
+            learnedLimit = learned.limit,
+            learnedStatementDay = learned.statementDay,
+            learnedPaymentDay = learned.paymentDay,
+            limitBefore = learned.limitBefore,
+            statementDayBefore = learned.statementDayBefore,
+            paymentDayBefore = learned.paymentDayBefore,
+            ignoredSummary = ignoredSummary,
+        )
+    }
+
+    /** Lo que dejó anotar las filas: los números del reporte y las patas que hay que enlazar. */
+    private data class SavedRows(
+        val added: Int,
+        val repeated: Int,
+        val pending: Int,
+        val completed: Int,
+        val payments: Int,
+        val transfers: Int,
+        val legs: List<Long>,
+    )
+
+    private suspend fun saveRows(
+        accountId: Long,
+        isCard: Boolean,
+        sheet: StatementImport.Sheet,
+    ): SavedRows {
         var added = 0
         var repeated = 0
         var pending = 0
         var completed = 0
         var paymentRows = 0
         var transferRows = 0
-        var linked = 0
         val claimed = mutableSetOf<Long>()
         val pools = mutableMapOf<PoolKey, List<TransactionEntity>>()
         /** Traspasos que dejó esta importación, para buscarles la otra pata al final. */
@@ -352,11 +277,26 @@ class StatementImportRepository(
             if (!known) pending++
         }
 
-        // Las dos patas del mismo traspaso casi nunca vienen en el mismo archivo: el pago de la
-        // tarjeta sale de la cuenta corriente un día y entra a la tarjeta al siguiente, y el
-        // traspaso a la cuenta de ahorro se importa por separado. Cuando la otra pata ya está
-        // anotada —de esta cartola o de una importada antes—, las dos quedan apuntándose y la lista
-        // deja de mostrar dos movimientos sueltos que no cuadran con ningún banco.
+        return SavedRows(
+            added = added,
+            repeated = repeated,
+            pending = pending,
+            completed = completed,
+            payments = paymentRows,
+            transfers = transferRows,
+            legs = legs,
+        )
+    }
+
+    /**
+     * Las dos patas del mismo traspaso casi nunca vienen en el mismo archivo: el pago de la
+     * tarjeta sale de la cuenta corriente un día y entra a la tarjeta al siguiente, y el
+     * traspaso a la cuenta de ahorro se importa por separado. Cuando la otra pata ya está
+     * anotada —de esta cartola o de una importada antes—, las dos quedan apuntándose y la lista
+     * deja de mostrar dos movimientos sueltos que no cuadran con ningún banco.
+     */
+    private suspend fun linkTransferLegs(legs: List<Long>): Int {
+        var linked = 0
         for (legId in legs) {
             val leg = transactions.get(legId) ?: continue
             if (leg.transferAccountId != null) continue
@@ -371,111 +311,110 @@ class StatementImportRepository(
             transactions.linkTransfer(leg, counterpart)
             linked++
         }
+        return linked
+    }
 
-        var snapshotSaved = false
+    /** El saldo que dejó la cartola en el reporte y si quedó guardado como corte. */
+    private data class SnapshotSaved(
+        val balance: Long?,
+        val fromSummary: Boolean,
+        val saved: Boolean,
+    )
+
+    private suspend fun saveSnapshot(
+        accountId: Long,
+        sheet: StatementImport.Sheet,
+        card: StatementSummary?,
+        origin: String?,
+        now: Long,
+    ): SnapshotSaved {
         // Una tarjeta no informa saldo: lo que debe lo dice su resumen —el cupo utilizado, que ya
         // incluye las cuotas que todavía no se facturan— y, si el banco no lo imprime, la factura
         // del mes. El corte va a la fecha de facturación, que es a la que corresponden esas cifras.
         val cardDebt = card?.let { it.debt ?: it.billed }
         val balance = sheet.balance ?: cardDebt?.let { -it }
-        val balanceFromSummary = sheet.balance == null && cardDebt != null
+        val fromSummary = sheet.balance == null && cardDebt != null
         val balanceDate = sheet.balanceDate
             ?: card?.asOf
             ?: if (cardDebt != null) sheet.rows.maxOfOrNull { it.date } else null
-        if (balance != null && balanceDate != null) {
-            // El saldo es del cierre del día, no del comienzo: un corte a las 00:00 dejaría afuera
-            // los movimientos de esa misma jornada. Pero el cierre de hoy todavía no llegó: la
-            // cartola del día en curso se clava en este instante, así lo que se compre más tarde
-            // ese día sí mueve el saldo (y un saldo escrito a mano después no queda tapado por una
-            // fecha futura).
-            val asOf = minOf(Dates.endOfDay(balanceDate), now)
-            val latest = snapshots.latest(accountId)
-            // Volver a importar el mismo archivo de hoy no puede dejar dos cortes del mismo día:
-            // el primero quedó clavado en la hora en que se importó, y el segundo caería más
-            // adelante con el mismo saldo. Con el mismo saldo y el mismo día, el corte ya está.
-            val already = latest != null &&
-                latest.source == SnapshotSource.CARTOLA &&
-                latest.balance == balance &&
-                Dates.toLocalDate(latest.asOf) == balanceDate
-            if (!already && (latest == null || latest.asOf < asOf)) {
-                snapshots.add(
-                    AccountSnapshotEntity(
-                        accountId = accountId,
-                        asOf = asOf,
-                        balance = balance,
-                        source = SnapshotSource.CARTOLA,
-                        note = buildString {
-                            // Una tarjeta no tiene «cierre de saldo»: lo que queda anotado es lo
-                            // que el banco dice que se debe a esa fecha.
-                            append(if (balanceFromSummary) "Cupo utilizado al " else "Cierre del ")
-                            append(Dates.fullDateLabel(asOf))
-                            if (!origin.isNullOrBlank()) {
-                                append(" · ")
-                                append(origin.take(60))
-                            }
-                        },
-                    ),
-                )
-                snapshotSaved = true
-            }
+        if (balance == null || balanceDate == null) {
+            return SnapshotSaved(balance = balance, fromSummary = fromSummary, saved = false)
         }
+        // El saldo es del cierre del día, no del comienzo: un corte a las 00:00 dejaría afuera
+        // los movimientos de esa misma jornada. Pero el cierre de hoy todavía no llegó: la
+        // cartola del día en curso se clava en este instante, así lo que se compre más tarde
+        // ese día sí mueve el saldo (y un saldo escrito a mano después no queda tapado por una
+        // fecha futura).
+        val asOf = minOf(Dates.endOfDay(balanceDate), now)
+        val latest = snapshots.latest(accountId)
+        // Volver a importar el mismo archivo de hoy no puede dejar dos cortes del mismo día:
+        // el primero quedó clavado en la hora en que se importó, y el segundo caería más
+        // adelante con el mismo saldo. Con el mismo saldo y el mismo día, el corte ya está.
+        val already = latest != null &&
+            latest.source == SnapshotSource.CARTOLA &&
+            latest.balance == balance &&
+            Dates.toLocalDate(latest.asOf) == balanceDate
+        if (already || (latest != null && latest.asOf >= asOf)) {
+            return SnapshotSaved(balance = balance, fromSummary = fromSummary, saved = false)
+        }
+        snapshots.add(
+            AccountSnapshotEntity(
+                accountId = accountId,
+                asOf = asOf,
+                balance = balance,
+                source = SnapshotSource.CARTOLA,
+                note = buildString {
+                    // Una tarjeta no tiene «cierre de saldo»: lo que queda anotado es lo
+                    // que el banco dice que se debe a esa fecha.
+                    append(if (fromSummary) "Cupo utilizado al " else "Cierre del ")
+                    append(Dates.fullDateLabel(asOf))
+                    if (!origin.isNullOrBlank()) {
+                        append(" · ")
+                        append(origin.take(60))
+                    }
+                },
+            ),
+        )
+        return SnapshotSaved(balance = balance, fromSummary = fromSummary, saved = true)
+    }
 
+    /** El cupo y las fechas que el resumen le enseñó a la cuenta, con lo que había antes. */
+    private data class Learned(
+        val limit: Long? = null,
+        val statementDay: Int? = null,
+        val paymentDay: Int? = null,
+        val limitBefore: Long? = null,
+        val statementDayBefore: Int? = null,
+        val paymentDayBefore: Int? = null,
+    )
+
+    private suspend fun learnCardTerms(account: AccountEntity?, card: StatementSummary?): Learned {
         // El resumen trae también el cupo y las fechas de facturación y de pago, y **manda sobre lo
         // escrito a mano**: el cupo de la tarjeta lo dice el banco, y el número que se escribió en el
         // diálogo fue una estimación que puede estar equivocada. Se corrige y el reporte cuenta de
         // cuánto a cuánto, para que el cambio no pase inadvertido.
-        var learnedLimit: Long? = null
-        var learnedStatementDay: Int? = null
-        var learnedPaymentDay: Int? = null
-        var limitBefore: Long? = null
-        var statementDayBefore: Int? = null
-        var paymentDayBefore: Int? = null
-        if (card != null && account != null) {
-            val limit = card.limit?.takeIf { it > 0 }
-            val statementDay = card.asOf?.dayOfMonth
-            val paymentDay = card.due?.dayOfMonth
-            val updated = account.copy(
-                creditLimit = limit ?: account.creditLimit,
-                statementDay = statementDay ?: account.statementDay,
-                paymentDay = paymentDay ?: account.paymentDay,
-            )
-            if (updated != account) {
-                accounts.update(updated)
-                if (limit != null && limit != account.creditLimit) {
-                    learnedLimit = limit
-                    limitBefore = account.creditLimit
-                }
-                if (statementDay != null && statementDay != account.statementDay) {
-                    learnedStatementDay = statementDay
-                    statementDayBefore = account.statementDay
-                }
-                if (paymentDay != null && paymentDay != account.paymentDay) {
-                    learnedPaymentDay = paymentDay
-                    paymentDayBefore = account.paymentDay
-                }
-            }
-        }
-
-        StatementReport(
-            added = added,
-            repeated = repeated,
-            pending = pending,
-            completed = completed,
-            balance = balance,
-            balanceDate = balanceDate,
-            snapshotSaved = snapshotSaved,
-            skipped = sheet.skipped,
-            payments = paymentRows,
-            transfers = transferRows,
-            linked = linked,
-            balanceFromSummary = balanceFromSummary,
-            learnedLimit = learnedLimit,
-            learnedStatementDay = learnedStatementDay,
-            learnedPaymentDay = learnedPaymentDay,
-            limitBefore = limitBefore,
-            statementDayBefore = statementDayBefore,
-            paymentDayBefore = paymentDayBefore,
-            ignoredSummary = ignoredSummary,
+        if (card == null || account == null) return Learned()
+        val limit = card.limit?.takeIf { it > 0 }
+        val statementDay = card.asOf?.dayOfMonth
+        val paymentDay = card.due?.dayOfMonth
+        val updated = account.copy(
+            creditLimit = limit ?: account.creditLimit,
+            statementDay = statementDay ?: account.statementDay,
+            paymentDay = paymentDay ?: account.paymentDay,
+        )
+        if (updated == account) return Learned()
+        accounts.update(updated)
+        return Learned(
+            limit = limit?.takeIf { it != account.creditLimit },
+            statementDay = statementDay?.takeIf { it != account.statementDay },
+            paymentDay = paymentDay?.takeIf { it != account.paymentDay },
+            limitBefore = limit?.takeIf { it != account.creditLimit }?.let { account.creditLimit },
+            statementDayBefore = statementDay
+                ?.takeIf { it != account.statementDay }
+                ?.let { account.statementDay },
+            paymentDayBefore = paymentDay
+                ?.takeIf { it != account.paymentDay }
+                ?.let { account.paymentDay },
         )
     }
 

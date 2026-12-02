@@ -32,6 +32,7 @@ import cl.wenasea.wenagastos.data.local.entity.MerchantRuleEntity
 import cl.wenasea.wenagastos.ui.common.CategoryAvatar
 import cl.wenasea.wenagastos.ui.common.EmptyState
 import cl.wenasea.wenagastos.ui.common.LocalContainer
+import cl.wenasea.wenagastos.ui.common.SubscreenHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
 import cl.wenasea.wenagastos.ui.common.WenaChip
 import cl.wenasea.wenagastos.ui.common.asColor
@@ -58,31 +59,14 @@ fun MerchantRulesScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = onBack,
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                    ) {
-                        Text("‹ Ajustes", fontSize = 14.sp)
-                    }
-                }
-                Text(
-                    text = "Reglas por comercio",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "Cuando corriges la categoría de un movimiento puedes pedir que se " +
-                        "recuerde. La próxima vez ese comercio se anota solo, y la regla gana " +
-                        "sobre la lista fija de categorías.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SubscreenHeader(
+                title = "Reglas por comercio",
+                subtitle = "Cuando corriges la categoría de un movimiento puedes pedir que se " +
+                    "recuerde. La próxima vez ese comercio se anota solo, y la regla gana " +
+                    "sobre la lista fija de categorías.",
+                onBack = onBack,
+                backLabel = "‹ Ajustes",
+            )
         }
 
         if (state.rules.isEmpty()) {

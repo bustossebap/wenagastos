@@ -12,9 +12,6 @@ interface CaptureLogDao {
     @Query("SELECT * FROM capture_logs ORDER BY postedAt DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int = 100): Flow<List<CaptureLogEntity>>
 
-    @Query("SELECT COUNT(*) FROM capture_logs")
-    fun observeCount(): Flow<Int>
-
     @Insert
     suspend fun insert(log: CaptureLogEntity): Long
 

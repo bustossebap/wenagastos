@@ -46,19 +46,6 @@ object Installments {
     ) {
         /** Cuotas que faltan después de esta. */
         val remaining: Int get() = (total - paid).coerceAtLeast(0)
-
-        /** `3/12`, el mismo texto que la cartola. */
-        val label: String get() = "$paid/$total"
-    }
-
-    /**
-     * `3/12`, o `null` cuando el movimiento no es una compra en cuotas. Sirve para la lista de
-     * movimientos y para el editor, donde el texto se vuelve a leer.
-     */
-    fun label(transaction: TransactionEntity): String? {
-        val total = transaction.installmentTotal?.takeIf { it > 1 } ?: return null
-        val number = transaction.installmentNumber ?: return null
-        return "$number/$total"
     }
 
     /**
@@ -70,17 +57,6 @@ object Installments {
         val number = transaction.installmentNumber
         return if (number == null) "en $total cuotas" else "cuota $number/$total"
     }
-
-    /** Cuántas cuotas faltan después de esta; `null` si la cartola no lo dijo. */
-    fun remaining(transaction: TransactionEntity): Int? {
-        val total = transaction.installmentTotal?.takeIf { it > 1 } ?: return null
-        val number = transaction.installmentNumber ?: return null
-        return (total - number).coerceAtLeast(0)
-    }
-
-    /** Lo que falta pagar después de este movimiento, si se sabe en qué cuota va. */
-    fun pendingAmount(transaction: TransactionEntity): Long? =
-        remaining(transaction)?.let { it * transaction.amount }
 
     /**
      * Lee la celda de cuotas de una cartola: `05/06`, `5/6`, `5 DE 12` o un número suelto —que es
@@ -105,6 +81,20 @@ object Installments {
         if (!BARE.matches(clean)) return null
         val pending = clean.toIntOrNull() ?: return null
         return if (pending in 1 until MAX) Cell.Pending(pending) else null
+    }
+
+    /**
+     * El primer problema al anotar una cuota a mano, o `null` si calza.
+     *
+     * [total] `null` es «no va en cuotas» y no es un error; [number] puede faltar —el banco a
+     * veces solo dice «en 12 cuotas»— y en ese caso se guarda el total sin número. La misma regla
+     * la usan el guardado del editor y el texto de ayuda, para que no se contradigan.
+     */
+    fun validate(number: Int?, total: Int?): String? = when {
+        total == null -> null
+        total !in 2..MAX -> "Hasta $MAX cuotas: revisa el número"
+        number != null && number !in 1..total -> "La cuota va entre 1 y $total"
+        else -> null
     }
 
     /**

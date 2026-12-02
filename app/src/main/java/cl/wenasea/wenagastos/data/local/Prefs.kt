@@ -2,6 +2,7 @@ package cl.wenasea.wenagastos.data.local
 
 import android.content.Context
 import cl.wenasea.wenagastos.data.local.entity.Institution
+import cl.wenasea.wenagastos.importexport.StatementTemplate
 
 /**
  * Preferencias que no son datos financieros: el bloqueo al abrir, el modo de color y la fecha del
@@ -52,6 +53,17 @@ object Prefs {
 
     fun setStatementTemplate(context: Context, institution: Institution, template: String) {
         prefs(context).edit().putString(KEY_STATEMENT + institution.name, template).apply()
+    }
+
+    /**
+     * La plantilla con la que se leyó la última cartola, ya decodificada. [statementTemplate]
+     * guarda el JSON en texto; acá se lee y se vuelve a escribir como objeto.
+     */
+    fun statementTemplateFor(context: Context, institution: Institution): StatementTemplate? =
+        statementTemplate(context, institution)?.let(StatementTemplate::fromJson)
+
+    fun rememberStatementTemplate(context: Context, institution: Institution, template: StatementTemplate) {
+        setStatementTemplate(context, institution, template.toJson())
     }
 
     private fun prefs(context: Context) =

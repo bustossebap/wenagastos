@@ -35,6 +35,7 @@ import cl.wenasea.wenagastos.ui.common.LedgerRule
 import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.SectionHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
+import cl.wenasea.wenagastos.ui.common.plural
 
 @Composable
 fun SettingsScreen(
@@ -93,14 +94,20 @@ fun SettingsScreen(
         }
 
         item {
+            StatementsCard(
+                state = state,
+                onImportStatement = viewModel::importStatement,
+                onUndoImport = viewModel::undoLastImport,
+            )
+        }
+
+        item {
             DataCard(
                 state = state,
                 onExportCsv = viewModel::exportCsv,
                 onExportJson = viewModel::exportJson,
                 onCreateBackup = viewModel::createBackup,
                 onRestoreBackup = viewModel::restoreBackup,
-                onImportStatement = viewModel::importStatement,
-                onUndoImport = viewModel::undoLastImport,
             )
         }
 
@@ -165,7 +172,7 @@ fun SettingsScreen(
                                         append(" · ")
                                         append(account.numbersLabel())
                                         append(" · ")
-                                        append(if (movements == 1) "1 movimiento" else "$movements movimientos")
+                                        append(plural(movements, "movimiento", "movimientos"))
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -2,10 +2,6 @@ package cl.wenasea.wenagastos.importexport
 
 import cl.wenasea.wenagastos.domain.TextNorm
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 import java.time.LocalDate
 import java.util.zip.Inflater
 import kotlin.math.abs
@@ -79,7 +75,7 @@ object Pdf {
         val out = pages.flatMap { it.rows }.map { row -> row.map { year(it, period) } }
         if (out.isEmpty()) return null
         return StatementFile(
-            sheet = Csv.Sheet(delimiter = ';', rows = listOf(header) + out),
+            sheet = Csv.Sheet(rows = listOf(header) + out),
             summary = summary(read.map { it.second }),
         )
     }
@@ -859,19 +855,10 @@ object Pdf {
      */
     private fun decode(latin1: String): String {
         val bytes = latin1.toByteArray(Charsets.ISO_8859_1)
-        return decodeUtf8(bytes) ?: String(bytes, WINDOWS_1252)
+        return TextDecoding.decode(bytes)
     }
 
-    private fun decodeUtf8(bytes: ByteArray): String? {
-        val decoder = Charsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-        return try {
-            decoder.decode(ByteBuffer.wrap(bytes)).toString()
-        } catch (error: CharacterCodingException) {
-            null
-        }
-    }
+    private fun decodeUtf8(bytes: ByteArray): String? = TextDecoding.decodeUtf8(bytes)
 
     /**
      * Este banco tiene un error propio: algunos nombres salen codificados de más ("sebastiÃÂÂ¡n").
@@ -952,8 +939,6 @@ object Pdf {
 
     private val DELIMITERS =
         charArrayOf('(', ')', '<', '>', '[', ']', '{', '}', '/', '%', '\u0000')
-
-    private val WINDOWS_1252: Charset = Charset.forName("windows-1252")
 
     /** Dónde empieza la palabra `stream` en el archivo, y dónde termina el flujo. */
     private const val STREAM = "stream"

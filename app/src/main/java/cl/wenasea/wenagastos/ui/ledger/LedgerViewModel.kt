@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
-import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.CategoryRepository
@@ -42,7 +41,6 @@ data class LedgerUiState(
     val transactions: List<TransactionEntity> = emptyList(),
     val accounts: Map<Long, AccountEntity> = emptyMap(),
     val categories: Map<Long, CategoryEntity> = emptyMap(),
-    val loaded: Boolean = false,
 ) {
     val balance: Long get() = income - expenses
 
@@ -102,10 +100,6 @@ class LedgerViewModel(
 
     fun nextMonth() = month.update { it.plusMonths(1) }
 
-    fun currentMonth() {
-        month.value = Dates.currentMonth()
-    }
-
     /** «Todas» pasa `null`; tocar una cuenta la filtra. */
     fun selectAccount(id: Long?) {
         accountId.value = id
@@ -121,27 +115,19 @@ class LedgerViewModel(
     ): LedgerUiState {
         // Fase 9.2: mirar una cuenta es mirar el mes a través de ella, no otra pantalla.
         val scoped = Ledger.scope(monthTransactions, account)
-        // Los movimientos "Por revisar" (PENDING) no suman: todavía no se sabe con certeza
-        // con qué cuenta se pagó, así que esperan en la tarjeta "Por revisar" del inicio.
-        // Los traspasos tampoco: la plata no se gastó, solo cambió de cuenta. La misma regla
-        // vive en `Reports.counted` para que Reportes diga exactamente lo mismo.
-        val counted = Reports.counted(scoped)
+        // Reportes ya decide qué movimientos cuentan: lo *Por revisar* no suma y un traspaso
+        // tampoco, porque la plata no se gastó, solo cambió de cuenta.
+        val expenses = Reports.expenses(scoped)
+        val income = Reports.income(scoped)
 
-        val expenses = counted.filter { it.direction == Direction.DEBIT }.sumOf { it.amount }
-        val income = counted.filter { it.direction == Direction.CREDIT }.sumOf { it.amount }
-
-        val byCategory = counted
-            .filter { it.direction == Direction.DEBIT }
-            .groupBy { it.categoryId }
-            .map { (categoryId, group) ->
-                val total = group.sumOf { it.amount }
+        val byCategory = Reports.byCategory(scoped, allCategories)
+            .map { total ->
                 CategorySlice(
-                    category = categoryId?.let { id -> allCategories.firstOrNull { it.id == id } },
-                    total = total,
-                    share = if (expenses > 0) total.toFloat() / expenses else 0f,
+                    category = total.category,
+                    total = total.spent,
+                    share = total.share,
                 )
             }
-            .sortedByDescending { it.total }
 
         return LedgerUiState(
             month = yearMonth,
@@ -154,7 +140,6 @@ class LedgerViewModel(
             transactions = scoped,
             accounts = allAccounts.associateBy { it.id },
             categories = allCategories.associateBy { it.id },
-            loaded = true,
         )
     }
 }

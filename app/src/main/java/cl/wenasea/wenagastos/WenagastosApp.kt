@@ -10,7 +10,6 @@ import cl.wenasea.wenagastos.data.Seeder
 import cl.wenasea.wenagastos.data.local.BackupStamp
 import cl.wenasea.wenagastos.data.local.DbEncryption
 import cl.wenasea.wenagastos.data.local.DbKey
-import cl.wenasea.wenagastos.data.local.StatementFormats
 import cl.wenasea.wenagastos.data.local.WenagastosDatabase
 import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
 import cl.wenasea.wenagastos.data.repo.AccountRepository
@@ -40,7 +39,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  */
 class AppContainer(application: Application) {
 
-    private val app = application
+    val app = application
 
     /** Motivo por el que la base no se puede usar; `null` cuando todo salió bien. */
     val dbProblem: String?
@@ -120,9 +119,6 @@ class AppContainer(application: Application) {
 
     /** Escribe y lee el archivo que el usuario elige en el selector del sistema. */
     val files = DocumentFiles(application.contentResolver)
-
-    /** La plantilla de cartola que se recuerda por banco. */
-    val statementFormats = StatementFormats(application)
 
     /** Anota la cartola importada: movimientos nuevos y el saldo del cierre como corte. */
     val statements by lazy {

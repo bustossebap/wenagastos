@@ -1,4 +1,4 @@
-package cl.wenasea.wenagastos.capture
+package cl.wenasea.wenagastos.domain
 
 import cl.wenasea.wenagastos.data.local.entity.Direction
 import org.junit.Assert.assertEquals

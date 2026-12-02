@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
@@ -39,9 +39,11 @@ import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.InstitutionBalance
 import cl.wenasea.wenagastos.domain.Money
 import cl.wenasea.wenagastos.ui.common.BankLogo
+import cl.wenasea.wenagastos.ui.common.CreditCycleLines
 import cl.wenasea.wenagastos.ui.common.EmptyState
 import cl.wenasea.wenagastos.ui.common.LedgerRule
 import cl.wenasea.wenagastos.ui.common.LocalContainer
+import cl.wenasea.wenagastos.ui.common.SubscreenHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
 import cl.wenasea.wenagastos.ui.theme.Wena
 
@@ -65,7 +67,9 @@ fun BalancesScreen(
     val container = LocalContainer.current
     val viewModel: BalancesViewModel = viewModel(factory = VmFactories.balances(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val deleteResult by viewModel.deleteResult.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<AccountBalance?>(null) }
+    var deleting by remember { mutableStateOf<AccountBalance?>(null) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -73,26 +77,13 @@ fun BalancesScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column {
-                TextButton(
-                    onClick = onBack,
-                    contentPadding = PaddingValues(horizontal = 4.dp),
-                ) {
-                    Text("‹ Inicio", fontSize = 14.sp)
-                }
-                Text(
-                    text = "Saldos",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "El saldo se calcula con el último saldo que escribiste más los " +
-                        "movimientos posteriores. No se suma todo el historial: los avisos " +
-                        "empiezan el día que instalaste la app y lo que nunca llegó no está.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SubscreenHeader(
+                title = "Saldos",
+                subtitle = "El saldo se calcula con el último saldo que escribiste más los " +
+                    "movimientos posteriores. No se suma todo el historial: los avisos " +
+                    "empiezan el día que instalaste la app y lo que nunca llegó no está.",
+                onBack = onBack,
+            )
         }
 
         item { TotalCard(state = state) }
@@ -113,6 +104,7 @@ fun BalancesScreen(
                 credit = state.credit,
                 onEdit = { editing = it },
                 onOpenMovements = onOpenAccount,
+                onDelete = { deleting = it },
             )
         }
 
@@ -140,6 +132,34 @@ fun BalancesScreen(
             onClear = {
                 viewModel.clearBalance(target.account.id)
                 editing = null
+            },
+        )
+    }
+
+    deleting?.let { target ->
+        var count by remember(target.account.id) { mutableStateOf<Int?>(null) }
+        // Se cuenta al abrir el diálogo, no en la lista: el número es para decidir una sola vez.
+        LaunchedEffect(target.account.id) { count = viewModel.countMovements(target.account.id) }
+        DeleteMovementsDialog(
+            target = target,
+            count = count,
+            onDismiss = { deleting = null },
+            onConfirm = {
+                viewModel.deleteMovements(target.account.id)
+                deleting = null
+            },
+        )
+    }
+
+    // El borrado es irreversible: en vez de cerrar en silencio, se confirma cuántos se fueron o se
+    // dice por qué falló.
+    deleteResult?.let { result ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearDeleteResult,
+            title = { Text(if (result.failed) "No se pudo borrar" else "Movimientos borrados") },
+            text = { Text(result.message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearDeleteResult) { Text("Listo") }
             },
         )
     }
@@ -206,6 +226,7 @@ private fun InstitutionCard(
     credit: Map<Long, CreditUsage>,
     onEdit: (AccountBalance) -> Unit,
     onOpenMovements: (Long) -> Unit,
+    onDelete: (AccountBalance) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -243,6 +264,7 @@ private fun InstitutionCard(
                     usage = credit[balance.account.id],
                     onEdit = { onEdit(balance) },
                     onOpenMovements = { onOpenMovements(balance.account.id) },
+                    onDelete = { onDelete(balance) },
                 )
             }
         }
@@ -256,6 +278,7 @@ private fun AccountRow(
     usage: CreditUsage?,
     onEdit: () -> Unit,
     onOpenMovements: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val debt = balance.account.kind == AccountKind.CREDIT
     Row(
@@ -317,6 +340,18 @@ private fun AccountRow(
                     Text("Saldo", style = MaterialTheme.typography.labelMedium)
                 }
             }
+            // Borrar es destructivo y poco frecuente —se usa al reimportar una cuenta—, así que va
+            // en su propia línea, en color de error y con la palabra completa.
+            TextButton(
+                onClick = onDelete,
+                contentPadding = PaddingValues(horizontal = 4.dp),
+            ) {
+                Text(
+                    text = "Borrar movimientos",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
@@ -345,19 +380,7 @@ private fun CreditLines(usage: CreditUsage, limit: Long?) {
         )
     }
     val cycle = usage.cycle ?: return
-    Text(
-        text = "Ciclo ${Dates.shortDateLabel(Dates.toLocalDate(cycle.start))} → " +
-            "${Dates.shortDateLabel(cycle.closing)}: ${Money.format(usage.spent)} en compras",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    cycle.due?.let { due ->
-        Text(
-            text = "El pago de esa factura vence el ${Dates.shortDateLabel(due)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    CreditCycleLines(cycle = cycle, spent = usage.spent)
 }
 
 /** "saldo al 21-11-2026 (a mano), 3 movimientos después" o "sin saldo escrito". */
@@ -373,7 +396,65 @@ private fun sourceLabel(balance: AccountBalance): String {
 }
 
 @Composable
-private fun BalanceDialog(
+private fun DeleteMovementsDialog(
+    target: AccountBalance,
+    count: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val name = target.account.name
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Borrar movimientos") },
+        text = {
+            Column {
+                Text(
+                    text = when (count) {
+                        null -> "Contando los movimientos de «$name»…"
+                        0 -> "«$name» no tiene movimientos anotados."
+                        1 -> "Se va a borrar 1 movimiento de «$name»."
+                        else -> "Se van a borrar $count movimientos de «$name»."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = "Se van todos los movimientos de la cuenta: los que llegaron por aviso, " +
+                        "los importados y los que escribiste a mano. El saldo escrito se queda: la " +
+                        "cuenta vuelve al cierre del banco. Si alguno era un traspaso, la otra " +
+                        "pata sigue en su cuenta.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    text = "No se puede deshacer.",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = (count ?: 0) > 0) {
+                Text(
+                    text = "Borrar",
+                    color = if ((count ?: 0) > 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}
+
+@Composable
+internal fun BalanceDialog(
     target: AccountBalance,
     onDismiss: () -> Unit,
     onSave: (String) -> Boolean,

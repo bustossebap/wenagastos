@@ -32,8 +32,8 @@ object Csv {
      */
     private const val SNIFF_CHARS = 8 * 1024
 
-    /** Una hoja leída: el separador que se dedujo y las filas, en orden. */
-    data class Sheet(val delimiter: Char, val rows: List<List<String>>)
+    /** Una hoja leída: las filas, en orden. */
+    data class Sheet(val rows: List<List<String>>)
 
     fun write(headers: List<String>, rows: List<List<String>>): String {
         val out = StringBuilder(BOM)
@@ -56,11 +56,8 @@ object Csv {
      */
     fun read(text: String): List<List<String>> = split(text).rows
 
-    /** Como [read], pero además dice con qué separador se leyó, para poder mostrarlo. */
-    fun split(text: String): Sheet {
-        val delimiter = detect(text)
-        return Sheet(delimiter, parse(text, delimiter))
-    }
+    /** Como [read], pero envuelto en [Sheet] para los formatos que entregan una tabla. */
+    fun split(text: String): Sheet = Sheet(parse(text, detect(text)))
 
     /**
      * Qué separador usa el archivo. Se prueban los tres y gana el que arma la tabla más pareja:

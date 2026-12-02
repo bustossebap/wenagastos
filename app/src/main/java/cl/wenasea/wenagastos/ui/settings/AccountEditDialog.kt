@@ -31,6 +31,8 @@ import cl.wenasea.wenagastos.domain.accountNumber
 import cl.wenasea.wenagastos.domain.cardNumbers
 import cl.wenasea.wenagastos.domain.cardOnly
 import cl.wenasea.wenagastos.ui.common.WenaChip
+import cl.wenasea.wenagastos.ui.common.digitsOnly
+import cl.wenasea.wenagastos.ui.common.plural
 
 /** Qué cuenta se está creando ([account] `null`) o editando. */
 internal data class AccountEditTarget(val account: AccountEntity?)
@@ -104,7 +106,7 @@ internal fun AccountEditDialog(
     }
 
     fun addDraft() {
-        val digits = draft.filter(Char::isDigit).take(4)
+        val digits = digitsOnly(draft, 4)
         if (digits.length == 4 && digits !in cards) cards.add(digits)
         draft = ""
     }
@@ -119,7 +121,7 @@ internal fun AccountEditDialog(
                 if (confirmingDelete) {
                     Text(
                         text = if (movementCount > 0) {
-                            "${account?.name} tiene ${movementsLabel(movementCount)}. Para no " +
+                            "${account?.name} tiene ${plural(movementCount, "movimiento", "movimientos")}. Para no " +
                                 "perder la historia se archiva: deja de ofrecerse al anotar y " +
                                 "sus avisos nuevos quedan en Por revisar."
                         } else {
@@ -208,7 +210,7 @@ internal fun AccountEditDialog(
                     OutlinedTextField(
                         value = accountNumber,
                         onValueChange = { input ->
-                            accountNumber = input.filter(Char::isDigit).take(4)
+                            accountNumber = digitsOnly(input, 4)
                         },
                         label = { Text("Últimos 4 dígitos") },
                         singleLine = true,
@@ -236,7 +238,7 @@ internal fun AccountEditDialog(
                         OutlinedTextField(
                             value = creditLimit,
                             onValueChange = { input ->
-                                creditLimit = input.filter(Char::isDigit).take(9)
+                                creditLimit = digitsOnly(input, 9)
                             },
                             label = { Text("Cupo en pesos") },
                             singleLine = true,
@@ -252,7 +254,7 @@ internal fun AccountEditDialog(
                             OutlinedTextField(
                                 value = statementDay,
                                 onValueChange = { input ->
-                                    statementDay = input.filter(Char::isDigit).take(2)
+                                    statementDay = digitsOnly(input, 2)
                                 },
                                 label = { Text("Día de corte") },
                                 singleLine = true,
@@ -264,7 +266,7 @@ internal fun AccountEditDialog(
                             OutlinedTextField(
                                 value = paymentDay,
                                 onValueChange = { input ->
-                                    paymentDay = input.filter(Char::isDigit).take(2)
+                                    paymentDay = digitsOnly(input, 2)
                                 },
                                 label = { Text("Día de pago") },
                                 singleLine = true,
@@ -321,7 +323,7 @@ internal fun AccountEditDialog(
                             OutlinedTextField(
                                 value = draft,
                                 onValueChange = { input ->
-                                    draft = input.filter(Char::isDigit).take(4)
+                                    draft = digitsOnly(input, 4)
                                 },
                                 label = { Text("Últimos 4 de la tarjeta") },
                                 singleLine = true,
@@ -408,6 +410,3 @@ internal fun AccountEditDialog(
         },
     )
 }
-
-private fun movementsLabel(count: Int): String =
-    if (count == 1) "1 movimiento" else "$count movimientos"

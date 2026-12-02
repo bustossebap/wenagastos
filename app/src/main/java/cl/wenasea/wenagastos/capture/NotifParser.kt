@@ -70,18 +70,13 @@ object NotifParser {
 
         // Los avisos que no son movimientos se comparan sin tildes ni mayúsculas.
         val normalized = TextNorm.plain(text)
-        if (NOISE.any { it.containsMatchIn(normalized) }) {
-            return ParseResult.Rejected("Aviso no transaccional")
-        }
+        ParseSupport.rejectNoise(normalized, NOISE, "Aviso no transaccional")
+            ?.let { return ParseResult.Rejected(it) }
 
-        val amount = AmountExtractor.find(text)
-            ?: return ParseResult.Rejected(
-                if (AmountExtractor.looksLikeBalanceOnly(text)) {
-                    "Es un saldo, no un movimiento"
-                } else {
-                    "No encontré un monto en pesos"
-                },
-            )
+        val amount = when (val result = ParseSupport.amountOrReject(listOf(text))) {
+            is AmountResult.Found -> result.amount
+            is AmountResult.Rejected -> return ParseResult.Rejected(result.reason)
+        }
 
         // El sentido sale del cuerpo: el título suele ser el nombre del banco
         // ("Mercado Pago" haría parecer gasto un cobro recibido).
@@ -89,13 +84,11 @@ object NotifParser {
             .filterNotNull()
             .joinToString(" ")
             .trim()
-        val direction = DirectionDetector.detect(body.ifBlank { text })
-            ?: DirectionDetector.detect(text)
-            ?: Direction.DEBIT
+        val direction = ParseSupport.directionOrDebit(body, text)
 
         // Traspaso entre cuentas propias: sin destinatario, "tu cuenta" es el otro extremo.
         val extracted = MerchantExtractor.find(text)
-        val isTransfer = extracted == null && TransferDetector.isOwnAccountTransfer(text)
+        val isTransfer = ParseSupport.isOwnTransfer(text, hasTarget = extracted != null)
 
         val fallback = fallbackMerchant(raw, source)
         val merchant = when {

@@ -10,9 +10,11 @@ import cl.wenasea.wenagastos.data.local.entity.TransactionSource
 import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.CaptureLogRepository
+import cl.wenasea.wenagastos.data.repo.CategoryPick
 import cl.wenasea.wenagastos.data.repo.CategoryRepository
 import cl.wenasea.wenagastos.data.repo.MerchantRuleRepository
 import cl.wenasea.wenagastos.data.repo.TransactionRepository
+import cl.wenasea.wenagastos.domain.MerchantQuality
 import cl.wenasea.wenagastos.domain.TextNorm
 import cl.wenasea.wenagastos.domain.opposite
 import java.security.MessageDigest

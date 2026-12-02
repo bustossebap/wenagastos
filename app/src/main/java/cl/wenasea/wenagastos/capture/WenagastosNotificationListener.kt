@@ -66,7 +66,6 @@ class WenagastosNotificationListener : NotificationListenerService() {
                 ?.joinToString(" · "),
             subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
             postedAt = sbn.postTime,
-            key = sbn.key.orEmpty(),
         )
 
         // Fase 1: el correo del banco ya se guarda como cualquier aviso; el filtro por remitente

@@ -4,7 +4,6 @@ import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
-import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -162,11 +161,9 @@ object Credit {
         cycle: CreditCycle?,
     ): Long {
         if (cycle == null) return 0
-        return transactions
+        return Spending.counted(transactions)
             .filter {
                 it.accountId == accountId &&
-                    it.status == TransactionStatus.CONFIRMED &&
-                    !it.isTransfer &&
                     it.direction == Direction.DEBIT &&
                     it.occurredAt >= cycle.start
             }

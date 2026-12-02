@@ -35,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.ui.balances.BalancesScreen
+import cl.wenasea.wenagastos.ui.balances.CreditCardsScreen
 import cl.wenasea.wenagastos.ui.capture.CaptureDiagnosticsScreen
 import cl.wenasea.wenagastos.ui.editor.TransactionEditorScreen
 import cl.wenasea.wenagastos.ui.home.DashboardScreen
@@ -59,6 +60,7 @@ object Routes {
     const val RULES = "rules"
     const val CAPTURE = "capture"
     const val BALANCES = "balances"
+    const val CARDS = "cards"
     const val EDITOR = "editor?txId={txId}"
 
     fun editor(txId: Long): String = "editor?txId=$txId"
@@ -159,6 +161,7 @@ fun WenagastosNavHost() {
                     onOpenTransaction = { id -> navController.navigate(Routes.editor(id)) },
                     onSeeReports = { openTab(Routes.REPORTS) },
                     onOpenBalances = { navController.navigate(Routes.BALANCES) },
+                    onOpenCards = { navController.navigate(Routes.CARDS) },
                     onOpenSettings = { openTab(Routes.SETTINGS) },
                     onOpenDiagnostics = { navController.navigate(Routes.CAPTURE) },
                 )
@@ -205,6 +208,16 @@ fun WenagastosNavHost() {
                 BalancesScreen(
                     onBack = { navController.popBackStack() },
                     onOpenAccount = { accountId ->
+                        navController.navigate(Routes.movements(Dates.currentMonth(), accountId))
+                    },
+                )
+            }
+            // El detalle de cada tarjeta vive fuera de los tabs, como Saldos: se entra desde el
+            // bloque de crédito del inicio y se vuelve con atrás.
+            composable(Routes.CARDS) {
+                CreditCardsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenMovements = { accountId ->
                         navController.navigate(Routes.movements(Dates.currentMonth(), accountId))
                     },
                 )

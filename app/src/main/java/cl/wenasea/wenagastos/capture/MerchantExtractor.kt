@@ -68,6 +68,11 @@ object MerchantExtractor {
         "cuenta de ahorro", "linea de credito", "tu compra",
     )
 
+    /** Un adorno al final del nombre (`LIDER*`, `LIDER -`) no es parte del comercio. */
+    private val TRAILING = Regex("""[*\-]+$""")
+
+    private val SPACES = Regex("""\s+""")
+
     fun find(text: String): String? {
         val clean = text.replace('\u00A0', ' ')
         LABELED.find(clean)?.groupValues?.get(1)?.let { return clean(it) }
@@ -84,8 +89,8 @@ object MerchantExtractor {
 
     private fun clean(raw: String): String? {
         var value = raw.trim().trim(' ', ',', '.', ';', ':', '-', '*', '·', '\n')
-        value = value.replace(Regex("""[*\-]+$"""), "")
-        value = value.replace(Regex("""\s+"""), " ").trim()
+        value = value.replace(TRAILING, "")
+        value = value.replace(SPACES, " ").trim()
         if (value.length < 2) return null
         if (value.none { it.isLetter() }) return null
         val normalized = TextNorm.plain(value)

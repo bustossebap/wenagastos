@@ -38,9 +38,9 @@ object Xlsx {
             bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
 
     /**
-     * El Excel de antes (.xls) no es un ZIP sino un contenedor OLE con registros binarios. No se
-     * puede leer con esto, pero se reconoce para decirlo con esas palabras en vez de intentarlo y
-     * fallar como si el archivo estuviera roto.
+     * El Excel de antes (.xls) no es un ZIP sino un contenedor OLE con registros binarios. Acá no se
+     * puede leer, pero se reconoce para mandarlo a [Xls], que sí sabe, en vez de intentarlo con el
+     * lector equivocado y fallar como si el archivo estuviera roto.
      */
     fun looksLikeLegacy(bytes: ByteArray): Boolean =
         bytes.size > SIGNATURE &&
@@ -62,7 +62,7 @@ object Xlsx {
 
         val rows = rows(text(sheet), strings, dates, epoch1904)
         if (rows.isEmpty()) return null
-        return Csv.Sheet(delimiter = ';', rows = rows)
+        return Csv.Sheet(rows = rows)
     }
 
     /**
@@ -170,7 +170,8 @@ object Xlsx {
             .toList()
     }
 
-    private fun isDate(format: Int, custom: Map<Int, String>): Boolean {
+    /** [Xls] trae la misma pregunta en registros binarios: la regla se contesta una sola vez acá. */
+    internal fun isDate(format: Int, custom: Map<Int, String>): Boolean {
         // El 14 es `dd/mm/aaaa` y del 15 al 22 son sus variantes, con hora incluida o no.
         if (format in 14..22) return true
         val code = custom[format] ?: return false
@@ -190,19 +191,13 @@ object Xlsx {
         epoch1904: Boolean,
     ): List<List<String>> {
         val cells = HashMap<Int, HashMap<Int, String>>()
-        var width = 0
         for (cell in CELL.findAll(xml)) {
             val attrs = attributes(cell.groupValues[1])
             val at = attrs["r"]?.let { address(it) } ?: continue
             val content = value(attrs, cell.groupValues[2], strings, dates, epoch1904) ?: continue
             cells.getOrPut(at.first) { HashMap() }[at.second] = content
-            width = maxOf(width, at.second + 1)
         }
-        if (width == 0) return emptyList()
-        return cells.keys.sorted().map { row ->
-            val line = cells.getValue(row)
-            (0 until width).map { column -> line[column].orEmpty() }
-        }.filter { line -> line.any { it.isNotBlank() } }
+        return StatementGrid.fromCells(cells)
     }
 
     /** `B12` a (fila, columna), contando desde cero. */
@@ -250,7 +245,7 @@ object Xlsx {
      * Excel arrastra desde Lotus (cree que 1900 fue bisiesto): por eso la base práctica es el 30 de
      * diciembre de 1899. Un número que no cae en un año razonable no era una fecha.
      */
-    private fun date(serial: Double, epoch1904: Boolean): String? {
+    internal fun date(serial: Double, epoch1904: Boolean): String? {
         val base = if (epoch1904) EPOCH_1904 else EPOCH_1900
         val date = runCatching { base.plusDays(serial.toLong()) }.getOrNull() ?: return null
         if (date.year !in YEARS) return null
@@ -261,7 +256,7 @@ object Xlsx {
      * Un número como lo escribe el banco: miles con punto y, si los trae, centavos con coma. Así
      * `1.234,56` y `9.079` se leen con las mismas reglas que el monto de un CSV.
      */
-    private fun grouped(raw: String): String {
+    internal fun grouped(raw: String): String {
         val value = raw.toBigDecimalOrNull() ?: return raw
         val plain = value.abs().setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
         val point = plain.indexOf('.')

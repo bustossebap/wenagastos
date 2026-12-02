@@ -60,7 +60,7 @@ class CsvTest {
 
         val sheet = Csv.split(text)
 
-        assertEquals(';', sheet.delimiter)
+        assertEquals(';', Csv.detect(text))
         assertEquals(2, sheet.rows.size)
         assertEquals(
             listOf("18/11/2026", "COMPRA LIDER EXPRESS", "12.345", "", "1.234.567"),
@@ -122,9 +122,10 @@ class CsvTest {
 
     @Test
     fun `una tabulacion tambien separa`() {
-        val sheet = Csv.split("fecha\tmonto\n18/11/2026\t12345\n")
+        val text = "fecha\tmonto\n18/11/2026\t12345\n"
+        val sheet = Csv.split(text)
 
-        assertEquals('\t', sheet.delimiter)
+        assertEquals('\t', Csv.detect(text))
         assertEquals(listOf("18/11/2026", "12345"), sheet.rows[1])
     }
 

@@ -53,6 +53,7 @@ import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.VmFactories
 import cl.wenasea.wenagastos.ui.common.WenaButton
 import cl.wenasea.wenagastos.ui.common.WenaChip
+import cl.wenasea.wenagastos.ui.common.digitsOnly
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -285,7 +286,7 @@ fun TransactionEditorScreen(
         OutlinedTextField(
             value = amountText,
             onValueChange = { input ->
-                amountText = input.filter { it.isDigit() }.take(12)
+                amountText = digitsOnly(input, 12)
             },
             label = { Text("Monto") },
             prefix = { Text("$") },
@@ -338,7 +339,7 @@ fun TransactionEditorScreen(
                     OutlinedTextField(
                         value = installmentNumberText,
                         onValueChange = { input ->
-                            installmentNumberText = input.filter { it.isDigit() }.take(2)
+                            installmentNumberText = digitsOnly(input, 2)
                         },
                         label = { Text("Cuota") },
                         singleLine = true,
@@ -348,7 +349,7 @@ fun TransactionEditorScreen(
                     OutlinedTextField(
                         value = installmentTotalText,
                         onValueChange = { input ->
-                            installmentTotalText = input.filter { it.isDigit() }.take(2)
+                            installmentTotalText = digitsOnly(input, 2)
                         },
                         label = { Text("de") },
                         singleLine = true,
@@ -628,9 +629,8 @@ private fun installmentHint(amountText: String, numberText: String, totalText: S
     val total = totalText.toIntOrNull()
     val number = numberText.toIntOrNull()
     if (total == null || total < 2) return "¿En cuántas cuotas? Por ejemplo 12."
-    if (total > Installments.MAX) return "Hasta ${Installments.MAX} cuotas: revisa el número."
+    Installments.validate(number, total)?.let { return "$it." }
     if (number == null) return "Son $total cuotas: se anota una por mes."
-    if (number < 1 || number > total) return "La cuota va entre 1 y $total."
     val remaining = total - number
     val perCharge = Money.parse(amountText)
     return when {

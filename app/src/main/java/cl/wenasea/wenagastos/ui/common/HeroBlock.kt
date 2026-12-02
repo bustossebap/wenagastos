@@ -32,6 +32,12 @@ import cl.wenasea.wenagastos.ui.theme.Wena
  * @param label el rótulo chico de arriba ("Gastos del mes").
  * @param amount el monto ya formateado con [cl.wenasea.wenagastos.domain.Money.format].
  * @param stats pares rótulo/valor que van en la línea de abajo; vacío = sin línea.
+ * @param verde pide el verde del manual (Salvia `#73B193`) en vez del marino, como el bloque de
+ *   *Gastos del mes* en Inicio. Solo cambia en tema claro: en oscuro el salvia está medido para
+ *   papel y sobre la noche no alcanza AA, así que el bloque sigue en `MarinoAlto`. Sobre el verde
+ *   el rótulo y los valores van en **tinta** (5,08:1, AA) y la cifra grande en **marino**
+ *   (4,39:1, suficiente para texto grande); en crema no alcanzaría ni para la cifra (2,17:1).
+ *   El rótulo y los valores van a opacidad plena porque cualquier velo los deja bajo AA.
  */
 @Composable
 fun HeroBlock(
@@ -39,14 +45,24 @@ fun HeroBlock(
     amount: String,
     modifier: Modifier = Modifier,
     stats: List<Pair<String, String>> = emptyList(),
+    verde: Boolean = false,
 ) {
     val paleta = Wena.paleta
+    val enVerde = verde && !paleta.esOscuro
+    val fondo = if (enVerde) paleta.salvia else paleta.heroFondo
+    // Sobre salvia el marino se queda en 4,39:1: alcanza para la cifra grande, no para el rótulo
+    // ni los valores chicos, que van en tinta (5,08:1).
+    val texto = if (enVerde) paleta.texto else paleta.heroTexto
+    val cifra = if (enVerde) paleta.marino else paleta.heroCifra
+    // El velo del rótulo es lo que da jerarquía sobre el marino; sobre el verde se come el
+    // contraste, así que ahí va pleno.
+    val opacidad = if (enVerde) 1f else 0.8f
     val rasgado = 7.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
-            .background(paleta.heroFondo),
+            .background(fondo),
     ) {
         Column(
             modifier = Modifier
@@ -56,13 +72,13 @@ fun HeroBlock(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = paleta.heroTexto.copy(alpha = 0.8f),
+                color = texto.copy(alpha = opacidad),
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = amount,
                 style = HeroAmount,
-                color = paleta.heroCifra,
+                color = cifra,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -76,6 +92,8 @@ fun HeroBlock(
                         HeroStat(
                             label = statLabel,
                             value = statValue,
+                            texto = texto,
+                            opacidad = opacidad,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -91,18 +109,23 @@ fun HeroBlock(
 }
 
 @Composable
-private fun HeroStat(label: String, value: String, modifier: Modifier = Modifier) {
-    val paleta = Wena.paleta
+private fun HeroStat(
+    label: String,
+    value: String,
+    texto: Color,
+    opacidad: Float,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = paleta.heroTexto.copy(alpha = 0.78f),
+            color = texto.copy(alpha = opacidad),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
-            color = paleta.heroTexto,
+            color = texto,
         )
     }
 }

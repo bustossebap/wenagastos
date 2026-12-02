@@ -46,6 +46,7 @@ import cl.wenasea.wenagastos.ui.common.budgetPercentLabel
 import cl.wenasea.wenagastos.ui.common.budgetRemainingLabel
 import cl.wenasea.wenagastos.ui.common.categoryColor
 import cl.wenasea.wenagastos.ui.common.categoryEmoji
+import cl.wenasea.wenagastos.ui.common.plural
 import cl.wenasea.wenagastos.ui.common.transactionSubtitle
 import cl.wenasea.wenagastos.ui.ledger.LedgerUiState
 import cl.wenasea.wenagastos.ui.ledger.LedgerViewModel
@@ -59,6 +60,7 @@ fun DashboardScreen(
     onOpenTransaction: (Long) -> Unit = {},
     onSeeReports: () -> Unit = {},
     onOpenBalances: () -> Unit = {},
+    onOpenCards: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
 ) {
@@ -71,11 +73,11 @@ fun DashboardScreen(
     // parecía no hacer nada.
     val total = state.transactions.size
     val shown = total.coerceAtMost(HOME_MOVEMENTS_SHOWN)
+    val movements = plural(total, "movimiento", "movimientos")
     val movementsSubtitle = when {
         total == 0 -> Dates.monthLabel(state.month)
-        total == 1 -> "1 movimiento · ${Dates.monthLabel(state.month)}"
-        total <= HOME_MOVEMENTS_SHOWN -> "$total movimientos · ${Dates.monthLabel(state.month)}"
-        else -> "$shown de $total movimientos · ${Dates.monthLabel(state.month)}"
+        total <= HOME_MOVEMENTS_SHOWN -> "$movements · ${Dates.monthLabel(state.month)}"
+        else -> "$shown de $movements · ${Dates.monthLabel(state.month)}"
     }
 
     LazyColumn(
@@ -119,10 +121,17 @@ fun DashboardScreen(
                     "Balance" to Money.format(state.balance),
                     "Por revisar" to state.pendingCount.toString(),
                 ),
+                // El verde del manual en tema claro; en oscuro el bloque sigue en marino.
+                verde = true,
             )
         }
 
-        item { BalancesSummaryCard(onOpen = onOpenBalances) }
+        item {
+            BalancesSummaryCard(
+                onOpen = onOpenBalances,
+                onOpenCards = onOpenCards,
+            )
+        }
 
         if (state.budgetAlerts.isNotEmpty()) {
             item { BudgetAlertsCard(alerts = state.budgetAlerts, onSeeReports = onSeeReports) }

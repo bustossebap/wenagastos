@@ -43,6 +43,16 @@ object CardDetector {
         RegexOption.IGNORE_CASE,
     )
 
+    private val CREDIT = Regex(
+        """\b(cr[eé]dito|cmr|t\.?\s?de\s+cr[eé]dito)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val DEBIT = Regex(
+        """\b(d[eé]bito|t\.?\s?de\s+d[eé]bito)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun last4(text: String): String? {
         LAST4_PATTERNS.forEach { pattern ->
             val match = pattern.find(text) ?: return@forEach
@@ -62,11 +72,7 @@ object CardDetector {
         return null
     }
 
-    fun isCredit(text: String): Boolean =
-        Regex("""\b(cr[eé]dito|cmr|t\.?\s?de\s+cr[eé]dito)\b""", RegexOption.IGNORE_CASE)
-            .containsMatchIn(text)
+    fun isCredit(text: String): Boolean = CREDIT.containsMatchIn(text)
 
-    fun isDebit(text: String): Boolean =
-        Regex("""\b(d[eé]bito|t\.?\s?de\s+d[eé]bito)\b""", RegexOption.IGNORE_CASE)
-            .containsMatchIn(text)
+    fun isDebit(text: String): Boolean = DEBIT.containsMatchIn(text)
 }

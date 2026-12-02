@@ -20,6 +20,7 @@ import cl.wenasea.wenagastos.domain.Reports
 import cl.wenasea.wenagastos.importexport.Csv
 import cl.wenasea.wenagastos.importexport.StatementImport
 import cl.wenasea.wenagastos.importexport.StatementSummary
+import cl.wenasea.wenagastos.ui.settings.describe
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -89,7 +90,6 @@ class StatementImportRepositoryTest {
         assertEquals(0, report.pending)
         assertTrue(report.snapshotSaved)
         assertEquals(2_134_567L, report.balance)
-        assertEquals(LocalDate.of(2026, 11, 19), report.balanceDate)
 
         val gasto = stored().single { it.direction == Direction.DEBIT }
         assertEquals(12_345L, gasto.amount)

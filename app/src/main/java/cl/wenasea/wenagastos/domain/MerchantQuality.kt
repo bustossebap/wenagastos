@@ -1,6 +1,4 @@
-package cl.wenasea.wenagastos.capture
-
-import cl.wenasea.wenagastos.domain.TextNorm
+package cl.wenasea.wenagastos.domain
 
 /**
  * Distingue un nombre que sirve para reconocer el movimiento de una frase que solo describe el

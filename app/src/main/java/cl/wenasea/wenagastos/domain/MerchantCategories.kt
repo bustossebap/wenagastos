@@ -1,7 +1,6 @@
-package cl.wenasea.wenagastos.capture
+package cl.wenasea.wenagastos.domain
 
 import cl.wenasea.wenagastos.data.local.entity.Direction
-import cl.wenasea.wenagastos.domain.TextNorm
 
 /**
  * Semilla de categorización por comercio, para que los movimientos capturados

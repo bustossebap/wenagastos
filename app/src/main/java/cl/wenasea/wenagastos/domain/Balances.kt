@@ -38,8 +38,6 @@ data class InstitutionBalance(
     val total: Long get() = accounts.sumOf { it.balance ?: 0L }
 
     val known: Int get() = accounts.count { it.known }
-
-    val unknown: Int get() = accounts.size - known
 }
 
 /**
@@ -116,14 +114,7 @@ object Balances {
      * de `Reports`, así el detalle de una cuenta no dice algo distinto que Reportes.
      */
     fun monthSpend(transactions: List<TransactionEntity>, accountId: Long): Long =
-        transactions
-            .filter {
-                it.accountId == accountId &&
-                    it.status == TransactionStatus.CONFIRMED &&
-                    !it.isTransfer &&
-                    it.direction == Direction.DEBIT
-            }
-            .sumOf { it.amount }
+        Spending.expenses(transactions.filter { it.accountId == accountId })
 
     /** Gasto del mes por cuenta, para no repetir el filtro en la vista. */
     fun monthSpendByAccount(
@@ -138,20 +129,11 @@ object Balances {
      * (Fase 9.5) todavía no entra en este corte: estas funciones no reciben las categorías.
      */
     fun fixedExpensesByAccount(transactions: List<TransactionEntity>, accountId: Long): Long =
-        transactions
-            .filter { it.accountId == accountId && it.status == TransactionStatus.CONFIRMED }
-            .filter { it.direction == Direction.DEBIT }
-            .filter { it.installmentTotal != null }
-            .sumOf { it.amount }
+        Spending.fixed(transactions.filter { it.accountId == accountId })
 
     /** Gasto variable del mes por cuenta: débitos sueltos, ni cuota ni traspaso. */
     fun variableExpensesByAccount(transactions: List<TransactionEntity>, accountId: Long): Long =
-        transactions
-            .filter { it.accountId == accountId && it.status == TransactionStatus.CONFIRMED }
-            .filter { it.direction == Direction.DEBIT }
-            .filter { it.installmentTotal == null }
-            .filter { !it.isTransfer }
-            .sumOf { it.amount }
+        Spending.variable(transactions.filter { it.accountId == accountId })
 
     /**
      * Ahorro del mes por cuenta: la pata que **sale** de un traspaso a otra cuenta propia.
@@ -161,9 +143,5 @@ object Balances {
      * porque separarlo pide mirar el tipo de la cuenta de destino.
      */
     fun savingsByAccount(transactions: List<TransactionEntity>, accountId: Long): Long =
-        transactions
-            .filter { it.accountId == accountId && it.status == TransactionStatus.CONFIRMED }
-            .filter { it.direction == Direction.DEBIT }
-            .filter { it.isTransfer }
-            .sumOf { it.amount }
+        Spending.savings(transactions.filter { it.accountId == accountId })
 }

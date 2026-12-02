@@ -85,24 +85,18 @@ fun WenaChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(5.dp)
-    val alpha = if (enabled) 1f else 0.45f
-    val fondo = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = alpha)
+    val fondo = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val borde = if (selected) {
+        MaterialTheme.colorScheme.primary
     } else {
-        Color.Transparent
+        MaterialTheme.colorScheme.outlineVariant
     }
-    val borde = when {
-        !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = alpha)
-        else -> MaterialTheme.colorScheme.outlineVariant
-    }
-    val color = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
-        selected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+    val color = if (selected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface
     }
     Box(
         modifier = modifier
@@ -112,7 +106,6 @@ fun WenaChip(
             .border(1.dp, borde, shape)
             .selectable(
                 selected = selected,
-                enabled = enabled,
                 role = Role.RadioButton,
                 onClick = onClick,
             )

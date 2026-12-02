@@ -127,7 +127,6 @@ class CaptureEngineTest {
         title = title,
         text = text,
         postedAt = at,
-        key = "$packageName|$at",
     )
 
     @Test
@@ -778,7 +777,6 @@ class CaptureEngineTest {
         text = "Te transfirieron ${'$'}12.000 a tu Cuenta Banco Falabella 8777. " +
             "¡Ingresa a la App y revisa tus movimientos!",
         postedAt = pushAt,
-        key = "0|$BANCO_FALABELLA|0|FCM-Notification:5760826|10092",
     )
 
     /** Correo real de MACHBANK: el único lado que dice el nombre de quien transfirió. */
@@ -809,7 +807,6 @@ class CaptureEngineTest {
         """.trimIndent(),
         // Gmail publicó el correo 7 segundos antes del push.
         postedAt = pushAt - 7_000,
-        key = "0|${MailSource.PACKAGE}|2|^sq_ig_i_personal|1",
     )
 
     /** Hora del movimiento, sacada del propio correo (no la de llegada de la notificación). */
@@ -842,7 +839,6 @@ class CaptureEngineTest {
             123922
         """.trimIndent(),
         postedAt = correoAt + 19 * 60_000,
-        key = "0|${MailSource.PACKAGE}|1|^sq_ig_i_personal|1",
     )
 
     private companion object {

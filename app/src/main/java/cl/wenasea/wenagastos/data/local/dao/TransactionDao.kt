@@ -201,6 +201,21 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    /** Cuántos movimientos tiene la cuenta: el diálogo de borrado lo dice antes de borrar. */
+    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId")
+    suspend fun countForAccount(accountId: Long): Int
+
+    /**
+     * Borra **todo** lo anotado en una cuenta, sin mirar la fuente ni el estado: es el botón
+     * «Borrar» del detalle de saldos, que existe para volver a importar desde cero.
+     *
+     * No toca nada de afuera de la tabla: el corte (`account_snapshots`) se queda —el saldo vuelve
+     * a lo que dijo el banco ese día— y la otra pata de un traspaso vive en la cuenta de destino,
+     * así que queda sola. Es irreversible: la pantalla pide confirmación y dice cuántos son.
+     */
+    @Query("DELETE FROM transactions WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: Long): Int
+
     /** Todos los movimientos en orden cronológico: es lo que sale en el export y el respaldo. */
     @Query("SELECT * FROM transactions ORDER BY occurredAt ASC, id ASC")
     suspend fun getAll(): List<TransactionEntity>

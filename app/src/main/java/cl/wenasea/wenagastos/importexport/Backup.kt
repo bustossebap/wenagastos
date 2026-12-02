@@ -24,14 +24,7 @@ data class BackupData(
     val transactions: List<TransactionEntity> = emptyList(),
     /** Cortes de saldo (Fase 7). Un respaldo viejo no los trae: se lee como lista vacía. */
     val snapshots: List<AccountSnapshotEntity> = emptyList(),
-) {
-    val isEmpty: Boolean
-        get() = accounts.isEmpty() &&
-            categories.isEmpty() &&
-            rules.isEmpty() &&
-            transactions.isEmpty() &&
-            snapshots.isEmpty()
-}
+)
 
 /**
  * El contenido del respaldo: un JSON con las cuatro tablas, con los ids originales.

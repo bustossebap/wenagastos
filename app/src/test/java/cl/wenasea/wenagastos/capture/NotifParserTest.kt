@@ -25,7 +25,6 @@ class NotifParserTest {
                 text = text,
                 bigText = bigText,
                 postedAt = postedAt,
-                key = "0|$packageName|1|null|1",
             ),
             source,
         )

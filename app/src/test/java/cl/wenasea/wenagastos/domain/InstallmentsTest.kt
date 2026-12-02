@@ -46,6 +46,18 @@ class InstallmentsTest {
     }
 
     @Test
+    fun `la validacion de la cuota es la misma al guardar y al escribir`() {
+        // Sin cuotas no hay nada que validar; con total pero sin número se asume «en N cuotas».
+        assertNull(Installments.validate(null, null))
+        assertNull(Installments.validate(null, 12))
+        assertNull(Installments.validate(3, 12))
+        assertEquals("Hasta ${Installments.MAX} cuotas: revisa el número", Installments.validate(null, 1))
+        assertEquals("Hasta ${Installments.MAX} cuotas: revisa el número", Installments.validate(3, Installments.MAX + 1))
+        assertEquals("La cuota va entre 1 y 12", Installments.validate(0, 12))
+        assertEquals("La cuota va entre 1 y 12", Installments.validate(13, 12))
+    }
+
+    @Test
     fun `santander dice en cual cuota va y se guarda tal cual`() {
         assertEquals(
             3 to 12,
@@ -93,33 +105,24 @@ class InstallmentsTest {
     }
 
     @Test
-    fun `la ficha de la fila dice en que cuota va y cuanto queda`() {
+    fun `la ficha de la fila dice en que cuota va`() {
         val cuota = charge(number = 3, total = 12, perCharge = 50_000L)
 
-        assertEquals("3/12", Installments.label(cuota))
         assertEquals("cuota 3/12", Installments.shortLabel(cuota))
-        assertEquals(9, Installments.remaining(cuota))
-        assertEquals(450_000L, Installments.pendingAmount(cuota))
     }
 
     @Test
     fun `sin el numero de cuota se dice en cuantas va la compra`() {
         val cuota = charge(number = null, total = 12, perCharge = 50_000L)
 
-        assertNull(Installments.label(cuota))
         assertEquals("en 12 cuotas", Installments.shortLabel(cuota))
-        assertNull(Installments.remaining(cuota))
-        assertNull(Installments.pendingAmount(cuota))
     }
 
     @Test
     fun `un gasto normal no tiene ficha de cuota`() {
         val gasto = charge(number = null, total = null, perCharge = 2_500L)
 
-        assertNull(Installments.label(gasto))
         assertNull(Installments.shortLabel(gasto))
-        assertNull(Installments.remaining(gasto))
-        assertNull(Installments.pendingAmount(gasto))
     }
 
     @Test
@@ -138,7 +141,6 @@ class InstallmentsTest {
         // Nueve cuotas por delante, a la cuota del mes: no el precio de la compra otra vez.
         assertEquals(9, plan.remaining)
         assertEquals(450_000L, plan.pending)
-        assertEquals("3/12", plan.label)
     }
 
     @Test

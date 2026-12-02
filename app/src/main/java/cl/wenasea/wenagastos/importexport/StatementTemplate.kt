@@ -46,6 +46,22 @@ data class StatementTemplate(
     val originColumn: String? = null,
 ) {
 
+    /**
+     * Las columnas canónicas y la clave con que se guardan en `Prefs`. Es la única lista de claves:
+     * la serialización, la detección y las dos formas de construir la plantilla la usan.
+     */
+    enum class Field(val key: String) {
+        DATE("fecha"),
+        INSTALLMENT("cuota"),
+        INSTALLMENT_AMOUNT("valorCuota"),
+        ORIGIN("origen"),
+        CREDIT("abono"),
+        DEBIT("cargo"),
+        AMOUNT("monto"),
+        MERCHANT("comercio"),
+        BALANCE("saldo"),
+    }
+
     /** `true` cuando el monto viene en una sola columna, con signo o sin él. */
     val hasSingleAmount: Boolean get() = amountColumn != null
 
@@ -68,21 +84,82 @@ data class StatementTemplate(
         return has(amountColumn) || has(debitColumn) || has(creditColumn)
     }
 
-    fun toJson(): String = Json.write(
-        mapOf(
-            "fecha" to dateColumn,
-            "comercio" to merchantColumn,
-            "cargo" to debitColumn,
-            "abono" to creditColumn,
-            "monto" to amountColumn,
-            "saldo" to balanceColumn,
-            "cuota" to installmentColumn,
-            "valorCuota" to installmentAmountColumn,
-            "origen" to originColumn,
-        ),
-    )
+    fun toJson(): String = Json.write(COLUMNS.associate { it.field.key to it.read(this) })
 
     companion object {
+
+        /**
+         * Las nueve columnas que una plantilla puede recordar, en el orden en que se reclaman de
+         * la cabecera (la cuota antes que el cargo, el cargo antes que el monto). Serialización,
+         * detección y deserialización salen de esta misma lista para que agregar una columna no
+         * exija tocar cuatro lugares.
+         */
+        private class ColumnSpec(
+            val field: Field,
+            val required: Boolean = false,
+            val matches: (String) -> Boolean,
+            val read: (StatementTemplate) -> String?,
+            val write: (StatementTemplate, String?) -> StatementTemplate,
+        )
+
+        private val COLUMNS = listOf(
+            ColumnSpec(
+                field = Field.DATE,
+                required = true,
+                matches = ::isDate,
+                read = { it.dateColumn },
+                write = { template, value -> template.copy(dateColumn = value.orEmpty()) },
+            ),
+            ColumnSpec(
+                field = Field.INSTALLMENT,
+                matches = ::isInstallment,
+                read = { it.installmentColumn },
+                write = { template, value -> template.copy(installmentColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.INSTALLMENT_AMOUNT,
+                matches = ::isInstallmentAmount,
+                read = { it.installmentAmountColumn },
+                write = { template, value -> template.copy(installmentAmountColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.ORIGIN,
+                matches = ::isOriginAmount,
+                read = { it.originColumn },
+                write = { template, value -> template.copy(originColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.CREDIT,
+                matches = ::isCredit,
+                read = { it.creditColumn },
+                write = { template, value -> template.copy(creditColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.DEBIT,
+                matches = ::isDebit,
+                read = { it.debitColumn },
+                write = { template, value -> template.copy(debitColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.AMOUNT,
+                matches = ::isAmount,
+                read = { it.amountColumn },
+                write = { template, value -> template.copy(amountColumn = value) },
+            ),
+            ColumnSpec(
+                field = Field.MERCHANT,
+                required = true,
+                matches = ::isMerchant,
+                read = { it.merchantColumn },
+                write = { template, value -> template.copy(merchantColumn = value.orEmpty()) },
+            ),
+            ColumnSpec(
+                field = Field.BALANCE,
+                matches = ::isBalance,
+                read = { it.balanceColumn },
+                write = { template, value -> template.copy(balanceColumn = value) },
+            ),
+        )
 
         /** Cuántas filas se revisan buscando la cabecera: algunos bancos ponen un título arriba. */
         const val HEADER_SCAN = 10
@@ -94,43 +171,23 @@ data class StatementTemplate(
         fun detect(headers: List<String>): StatementTemplate? {
             val columns = headers.map { TextNorm.plain(it) }
             val claimed = mutableSetOf<Int>()
+            val values = mutableMapOf<Field, String?>()
 
-            fun first(predicate: (String) -> Boolean): Int {
-                val index = columns.indices.firstOrNull { it !in claimed && predicate(columns[it]) } ?: -1
-                if (index >= 0) claimed += index
-                return index
-            }
-
-            val date = first(::isDate)
             // La cuota se reclama antes que el cargo y que el monto: «CARGO DEL MES NºCUOTA» habla
-            // de la cuota de la compra, no de plata, y «VALOR CUOTA» es la cuota y no el total.
-            val installment = first(::isInstallment)
-            val installmentAmount = first(::isInstallmentAmount)
-            val origin = first(::isOriginAmount)
-            // El cargo y el abono se reclaman antes que el monto: "Monto cargo" es un cargo.
-            val credit = first(::isCredit)
-            val debit = first(::isDebit)
-            val amount = first(::isAmount)
-            val merchant = first(::isMerchant)
-            val balance = first(::isBalance)
-            if (date < 0 || merchant < 0) return null
-
-            val template = StatementTemplate(
-                dateColumn = headers[date].trim(),
-                merchantColumn = headers[merchant].trim(),
-                debitColumn = if (debit >= 0) headers[debit].trim() else null,
-                creditColumn = if (credit >= 0) headers[credit].trim() else null,
-                amountColumn = if (amount >= 0) headers[amount].trim() else null,
-                balanceColumn = if (balance >= 0) headers[balance].trim() else null,
-                installmentColumn = if (installment >= 0) headers[installment].trim() else null,
-                installmentAmountColumn = if (installmentAmount >= 0) {
-                    headers[installmentAmount].trim()
-                } else {
-                    null
-                },
-                originColumn = if (origin >= 0) headers[origin].trim() else null,
-            )
-            return template.takeIf { it.hasSingleAmount || it.hasTwoAmountColumns }
+            // de la cuota de la compra, no de plata, y «VALOR CUOTA» es la cuota y no el total. El
+            // cargo y el abono van antes que el monto: "Monto cargo" es un cargo.
+            for (spec in COLUMNS) {
+                val index = columns.indices.firstOrNull {
+                    it !in claimed && spec.matches(columns[it])
+                }
+                if (index != null) {
+                    claimed += index
+                    values[spec.field] = headers[index].trim()
+                } else if (spec.required) {
+                    return null
+                }
+            }
+            return build { values[it] }
         }
 
         /** Lee la plantilla guardada. Un JSON viejo o dañado se ignora y se vuelve a deducir. */
@@ -140,21 +197,27 @@ data class StatementTemplate(
             } catch (e: Json.JsonFormatException) {
                 return null
             } as? Map<*, *> ?: return null
-            val date = map["fecha"] as? String ?: return null
-            val merchant = map["comercio"] as? String ?: return null
-            return StatementTemplate(
-                dateColumn = date,
-                merchantColumn = merchant,
-                debitColumn = map["cargo"] as? String,
-                creditColumn = map["abono"] as? String,
-                amountColumn = map["monto"] as? String,
-                balanceColumn = map["saldo"] as? String,
-                // Un JSON guardado antes de la Fase 9.3 no trae estas dos: la cartola se lee
-                // como antes, sin cuotas.
-                installmentColumn = map["cuota"] as? String,
-                installmentAmountColumn = map["valorCuota"] as? String,
-                originColumn = map["origen"] as? String,
-            ).takeIf { it.hasSingleAmount || it.hasTwoAmountColumns }
+            // Un JSON guardado antes de la Fase 9.3 no trae las columnas de cuota: `as? String`
+            // devuelve `null` y la cartola se lee como antes, sin cuotas.
+            return build { field -> map[field.key] as? String }
+        }
+
+        /** Arma la plantilla desde las columnas ya resueltas; las claves viven en [Field]. */
+        fun fromColumns(values: Map<Field, String?>): StatementTemplate? = build { values[it] }
+
+        /**
+         * Arma la plantilla con lo que [valueOf] sepa de cada columna canónica, exigiendo las
+         * obligatorias y descartando la que no sirve para leer plata. Lo comparten la detección,
+         * la deserialización y [fromColumns].
+         */
+        private fun build(valueOf: (Field) -> String?): StatementTemplate? {
+            var template = StatementTemplate(dateColumn = "", merchantColumn = "")
+            for (spec in COLUMNS) {
+                val value = valueOf(spec.field)
+                if (spec.required && value == null) return null
+                template = spec.write(template, value)
+            }
+            return template.takeIf { it.hasSingleAmount || it.hasTwoAmountColumns }
         }
 
         private fun isDate(column: String): Boolean =

@@ -247,6 +247,20 @@ class ReportsTest {
         assertEquals(0L, Reports.variableExpenses(traspaso))
     }
 
+    @Test
+    fun `el subtotal del dia no cuenta pendientes ni traspasos`() {
+        // F1: el subtotal diario de Movimientos se arma con `expenses`, así que un día con un
+        // movimiento Por revisar o un traspaso no puede mostrar más que el total del mes.
+        val day = listOf(
+            tx(30_000L),
+            tx(20_000L, status = TransactionStatus.PENDING),
+            tx(10_000L, isTransfer = true),
+            tx(5_000L, direction = Direction.CREDIT),
+        )
+
+        assertEquals(30_000L, Reports.expenses(day))
+    }
+
     private fun tx(
         amount: Long,
         direction: Direction = Direction.DEBIT,

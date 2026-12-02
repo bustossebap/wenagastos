@@ -5,10 +5,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 
 /**
  * Lee y escribe el archivo que el usuario eligió en el selector del sistema (Storage Access
@@ -48,8 +44,8 @@ class DocumentFiles(private val resolver: ContentResolver) {
      * La cartola como hoja de filas y, cuando el banco las imprime, las cifras de su resumen. El
      * banco la entrega en CSV, en Excel o —Santander y Falabella— en PDF, y el tipo que el selector
      * declara no siempre acierta, así que manda el contenido: si el archivo empieza con `%PDF-` la
-     * tabla se saca del PDF; si es un ZIP, del libro de Excel; si no, es un texto que se separa por
-     * comas.
+     * tabla se saca del PDF; si es un ZIP, del libro de Excel; si es el contenedor OLE del Excel de
+     * antes, de sus registros binarios; si no, es un texto que se separa por comas.
      */
     fun statement(uri: Uri, maxBytes: Int = MAX_BYTES): StatementFile {
         val bytes = read(uri, maxBytes)
@@ -68,11 +64,12 @@ class DocumentFiles(private val resolver: ContentResolver) {
             return StatementFile(sheet)
         }
         if (Xlsx.looksLikeLegacy(bytes)) {
-            // El .xls es un contenedor binario de los años noventa, no un ZIP: no se abre acá.
-            throw StatementException(
-                "El archivo es un Excel antiguo (.xls) y no lo puedo abrir. " +
-                    "Ábrelo en Excel y guárdalo como .xlsx o como CSV.",
+            // El .xls es un contenedor OLE de los años noventa, no un ZIP: se lee aparte.
+            val sheet = Xls.sheet(bytes) ?: throw StatementException(
+                "El Excel antiguo (.xls) no trae una hoja con los movimientos que sepa leer. " +
+                    "Prueba con la planilla de movimientos o con la cartola en CSV.",
             )
+            return StatementFile(sheet)
         }
         return StatementFile(Csv.split(decode(bytes)))
     }
@@ -108,17 +105,6 @@ class DocumentFiles(private val resolver: ContentResolver) {
             "application/pdf",
         )
 
-        private val LATIN = Charset.forName("windows-1252")
-
-        fun decode(bytes: ByteArray): String {
-            val decoder = Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-            return try {
-                decoder.decode(ByteBuffer.wrap(bytes)).toString()
-            } catch (error: CharacterCodingException) {
-                String(bytes, LATIN)
-            }
-        }
+        fun decode(bytes: ByteArray): String = TextDecoding.decode(bytes)
     }
 }

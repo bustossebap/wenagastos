@@ -3,15 +3,11 @@ package cl.wenasea.wenagastos.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -23,17 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.importexport.BackupCrypto
 import cl.wenasea.wenagastos.importexport.DocumentFiles
-import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.SectionHeader
+import cl.wenasea.wenagastos.ui.common.TaskNotice
 
 /**
  * La tarjeta "Datos": exportar a planilla, respaldar cifrado y restaurar.
@@ -49,21 +43,14 @@ internal fun DataCard(
     onExportJson: (Uri) -> Unit,
     onCreateBackup: (Uri, String) -> Unit,
     onRestoreBackup: (Uri, String) -> Unit,
-    onImportStatement: (AccountEntity, Uri) -> Unit,
-    onUndoImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askBackupPassword by remember { mutableStateOf(false) }
     var askRestorePassword by remember { mutableStateOf(false) }
-    var askUndo by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Uri?>(null) }
 
     // La contraseña se escribe antes de abrir el selector: el archivo se crea al confirmar.
     var pendingPassword by remember { mutableStateOf<String?>(null) }
-
-    // La cartola es de una cuenta, y hay que saberlo antes de abrir el archivo.
-    var askStatementAccount by remember { mutableStateOf(false) }
-    var statementTarget by remember { mutableStateOf<AccountEntity?>(null) }
 
     val csvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(DocumentFiles.CSV_MIME),
@@ -88,15 +75,6 @@ internal fun DataCard(
             restoreTarget = uri
             askRestorePassword = true
         }
-    }
-
-    // Los bancos no coinciden en el tipo que declaran: el selector abre con varios mime de texto.
-    val statementLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        val account = statementTarget
-        statementTarget = null
-        if (uri != null && account != null) onImportStatement(account, uri)
     }
 
     Card(modifier = modifier.fillMaxWidth()) {
@@ -138,78 +116,12 @@ internal fun DataCard(
                     Text("Restaurar")
                 }
             }
-            SectionHeader(
-                title = "Cartola",
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Text(
-                text = "La cartola del mes trae los gastos que el aviso del banco no alcanzó a " +
-                    "contar; sirve la de CSV, la de PDF y la planilla de Excel del banco. Se cruza " +
-                    "por día, monto y sentido: lo que ya está anotado no se duplica, y el saldo del " +
-                    "cierre queda como corte de la cuenta.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Row {
-                TextButton(
-                    onClick = { askStatementAccount = true },
-                    enabled = !state.busy && state.accounts.any { it.isActive },
-                ) {
-                    Text("Importar cartola")
-                }
-                TextButton(
-                    onClick = { askUndo = true },
-                    enabled = !state.busy,
-                ) {
-                    Text("Deshacer la última")
-                }
-            }
-            // Deshacer borra filas: se pregunta antes, y el aviso de abajo cuenta qué pasó.
-            if (askUndo) {
-                AlertDialog(
-                    onDismissRequest = { askUndo = false },
-                    title = { Text("¿Deshacer la última cartola?") },
-                    text = {
-                        Text(
-                            "Se borran los movimientos que anotó la última importación y el corte " +
-                                "de saldo que traía. Lo que llegó por aviso del banco, y lo que " +
-                                "revisaste o corregiste después, no se toca.",
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                askUndo = false
-                                onUndoImport()
-                            },
-                        ) {
-                            Text("Deshacer", color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { askUndo = false }) { Text("Cancelar") }
-                    },
-                )
-            }
-            if (state.busy) {
-                Text(
-                    text = "Trabajando…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            state.notice?.let { notice ->
-                Text(
-                    text = notice,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (state.noticeIsError) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.padding(top = 8.dp),
+            // El aviso de la importación se muestra en la tarjeta "Documentos de cuenta".
+            if (!state.noticeFromDocuments) {
+                TaskNotice(
+                    busy = state.busy,
+                    notice = state.notice,
+                    isError = state.noticeIsError,
                 )
             }
         }
@@ -248,55 +160,6 @@ internal fun DataCard(
                 askRestorePassword = false
                 restoreTarget = null
                 onRestoreBackup(target, password)
-            },
-        )
-    }
-
-    if (askStatementAccount) {
-        AlertDialog(
-            onDismissRequest = { askStatementAccount = false },
-            title = { Text("¿De qué cuenta es la cartola?") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = "Elige la cuenta cuyos movimientos trae el archivo. Lo que ya llegó " +
-                            "por aviso del banco no se anota dos veces.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    state.accounts.filter { it.isActive }.forEach { account ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    askStatementAccount = false
-                                    statementTarget = account
-                                    statementLauncher.launch(DocumentFiles.TEXT_MIMES)
-                                }
-                                .padding(top = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            BankLogo(
-                                institution = account.institution,
-                                colorHex = account.colorHex,
-                                size = 28,
-                            )
-                            Column {
-                                Text(text = account.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    text = "${account.institution.label} · ${account.kind.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { askStatementAccount = false }) { Text("Cancelar") }
             },
         )
     }

@@ -169,7 +169,6 @@ class BalancesTest {
         ).single()
 
         assertEquals(1, group.known)
-        assertEquals(1, group.unknown)
         assertEquals(80_000L, group.total)
     }
 

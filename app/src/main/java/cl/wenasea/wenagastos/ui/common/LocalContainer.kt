@@ -58,13 +58,11 @@ object VmFactories {
             SettingsViewModel(
                 container.accounts,
                 container.accountMerge,
-                container.categories,
-                container.captureLogs,
                 container.backup,
                 container.statements,
-                container.statementFormats,
                 container.files,
                 container.backupStamp,
+                container.app,
             )
         }
     }

@@ -1,19 +1,17 @@
 package cl.wenasea.wenagastos.ui.settings
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.wenasea.wenagastos.data.local.BackupStamp
-import cl.wenasea.wenagastos.data.local.StatementFormats
+import cl.wenasea.wenagastos.data.local.Prefs
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
-import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
 import cl.wenasea.wenagastos.data.local.entity.Institution
 import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.BackupRepository
-import cl.wenasea.wenagastos.data.repo.CaptureLogRepository
-import cl.wenasea.wenagastos.data.repo.CategoryRepository
 import cl.wenasea.wenagastos.data.repo.MergePlan
 import cl.wenasea.wenagastos.data.repo.StatementImportRepository
 import cl.wenasea.wenagastos.domain.Credit
@@ -28,6 +26,7 @@ import cl.wenasea.wenagastos.importexport.Export
 import cl.wenasea.wenagastos.importexport.Json
 import cl.wenasea.wenagastos.importexport.StatementException
 import cl.wenasea.wenagastos.importexport.StatementImport
+import cl.wenasea.wenagastos.ui.common.plural
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,17 +41,20 @@ import kotlinx.coroutines.withContext
 
 data class SettingsUiState(
     val accounts: List<AccountEntity> = emptyList(),
-    val categories: List<CategoryEntity> = emptyList(),
-    val capturedCount: Int = 0,
     /** Movimientos por cuenta: una cuenta con movimientos se archiva en vez de borrarse. */
     val movementCounts: Map<Long, Int> = emptyMap(),
     val error: String? = null,
     /** Se pone en true cuando una acción terminó bien; la pantalla cierra el diálogo. */
     val saved: Boolean = false,
-    /** Último aviso de la tarjeta "Datos": export listo, respaldo restaurado o el problema. */
+    /** Último aviso del trabajo de archivo: export listo, documento importado o el problema. */
     val notice: String? = null,
     val noticeIsError: Boolean = false,
-    /** Hay un archivo en camino: los botones de la tarjeta "Datos" se desactivan. */
+    /**
+     * El aviso salió de la tarjeta "Documentos de cuenta": se muestra ahí y no en "Datos", para
+     * que quede pegado al botón que lo provocó.
+     */
+    val noticeFromDocuments: Boolean = false,
+    /** Hay un archivo en camino: los botones de los que trabajan con archivos se desactivan. */
     val busy: Boolean = false,
     /** Fusión pendiente de confirmar: la pantalla muestra qué va a pasar antes de tocar nada. */
     val mergePlan: MergePlan? = null,
@@ -63,28 +65,22 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val accounts: AccountRepository,
     private val merger: AccountMergeRepository,
-    categories: CategoryRepository,
-    captureLogs: CaptureLogRepository,
     private val backup: BackupRepository,
     private val statements: StatementImportRepository,
-    private val formats: StatementFormats,
     private val files: DocumentFiles,
     private val stamp: BackupStamp,
+    private val context: Context,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(SettingsUiState())
 
     val state: StateFlow<SettingsUiState> = combine(
         accounts.observeAll(),
-        categories.observeAll(),
-        captureLogs.observeCount(),
         accounts.observeMovementCounts(),
         local,
-    ) { accountList, categoryList, captured, counts, mine ->
+    ) { accountList, counts, mine ->
         mine.copy(
             accounts = accountList,
-            categories = categoryList,
-            capturedCount = captured,
             movementCounts = counts.associate { it.accountId to it.total },
         )
     }.stateIn(
@@ -292,53 +288,61 @@ class SettingsViewModel(
             "${plural(data.accounts.size, "cuenta", "cuentas")}."
     }
 
-    fun clearNotice() {
-        local.update { it.copy(notice = null, noticeIsError = false) }
-    }
-
     /**
-     * Importa la cartola de una cuenta: la lee con la plantilla que se recuerda de ese banco (o la
-     * deduce del archivo la primera vez), anota lo que falta y deja el saldo del cierre como corte.
+     * Importa el documento de una cuenta (la cartola de la cuenta corriente, el estado de cuenta de
+     * la tarjeta o los últimos movimientos): lo lee con la plantilla que se recuerda de ese banco (o
+     * la deduce del archivo la primera vez), anota lo que falta y deja el saldo del cierre como
+     * corte.
      * Lo que ya había llegado por aviso no se duplica: se cruza por día, monto y sentido. Si el PDF
      * trae el resumen de una tarjeta —lo que se debe, la factura, el cupo—, va con la importación.
      */
-    fun importStatement(account: AccountEntity, uri: Uri) = runTask {
+    fun importStatement(account: AccountEntity, uri: Uri) = runTask(fromDocuments = true) {
         val file = files.statement(uri)
         val sheet = StatementImport.read(
             file.sheet,
-            formats.templateFor(account.institution),
+            Prefs.statementTemplateFor(context, account.institution),
         )
             ?: throw StatementException(
-                "No reconocí la cartola: no encontré la fila de títulos con la fecha y el monto. " +
-                    "Prueba con la cartola en CSV, en PDF o en Excel desde el sitio del banco.",
+                "No reconocí el documento: no encontré la fila de títulos con la fecha y el " +
+                    "monto. Prueba con el archivo en CSV, en PDF o en Excel desde el sitio del " +
+                    "banco.",
             )
-        // Acertó la lectura: la próxima cartola de este banco se lee con la misma plantilla.
-        formats.remember(account.institution, sheet.template)
+        // Acertó la lectura: el próximo documento de este banco se lee con la misma plantilla.
+        Prefs.rememberStatementTemplate(context, account.institution, sheet.template)
         val report = statements.import(account.id, sheet, files.name(uri), summary = file.summary)
         report.describe()
     }
 
     /**
-     * Deshace la última cartola importada: borra sus movimientos y olvida su corte de saldo. Si no
-     * hay ninguna, lo dice en vez de fallar.
+     * Deshace la última importación: borra sus movimientos y olvida su corte de saldo. Si no hay
+     * ninguna, lo dice en vez de fallar.
      */
-    fun undoLastImport() = runTask {
-        statements.undoLast()?.describe() ?: "No hay ninguna cartola importada que deshacer."
+    fun undoLastImport() = runTask(fromDocuments = true) {
+        statements.undoLast()?.describe() ?: "No hay ninguna importación que deshacer."
     }
 
     /**
      * Todo el trabajo de archivo corre en IO y termina en un aviso, nunca en una excepción que
      * tumbe la pantalla: si el selector devolvió una URI que ya no existe, se dice y se sigue.
+     *
+     * [fromDocuments] decide en qué tarjeta sale el aviso: la de documentos o la de "Datos".
      */
-    private fun runTask(block: suspend () -> String) {
+    private fun runTask(fromDocuments: Boolean = false, block: suspend () -> String) {
         viewModelScope.launch {
-            local.update { it.copy(busy = true, notice = null, noticeIsError = false) }
+            local.update {
+                it.copy(
+                    busy = true,
+                    notice = null,
+                    noticeIsError = false,
+                    noticeFromDocuments = fromDocuments,
+                )
+            }
             val (message, isError) = try {
                 withContext(Dispatchers.IO) { block() } to false
             } catch (e: BackupException) {
                 (e.message ?: "No se pudo leer el respaldo") to true
             } catch (e: StatementException) {
-                (e.message ?: "No se pudo leer la cartola") to true
+                (e.message ?: "No se pudo leer el documento") to true
             } catch (e: Json.JsonFormatException) {
                 (e.message ?: "El JSON está dañado") to true
             } catch (e: IOException) {
@@ -353,9 +357,6 @@ class SettingsViewModel(
             local.update { it.copy(busy = false, notice = message, noticeIsError = isError) }
         }
     }
-
-    private fun plural(count: Int, singular: String, plural: String): String =
-        if (count == 1) "1 $singular" else "$count $plural"
 
     /** La pantalla ya cerró el diálogo por haber guardado. */
     fun consumeSaved() {

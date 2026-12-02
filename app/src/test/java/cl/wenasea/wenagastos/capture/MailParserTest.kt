@@ -58,7 +58,6 @@ class MailParserTest {
             bigText = bigText,
             subText = "bustos.sebap@gmail.com",
             postedAt = postedAt,
-            key = "0|${MailSource.PACKAGE}|1|^sq_ig_i_personal|1",
         ),
         BankSource.BANCO_FALABELLA,
     )
@@ -209,7 +208,6 @@ class MailParserTest {
                 bigText = machbank,
                 subText = "bustos.sebap@gmail.com",
                 postedAt = machAt,
-                key = "0|${MailSource.PACKAGE}|2|^sq_ig_i_personal|1",
             ),
             BankSource.MACH,
         )
@@ -273,7 +271,6 @@ class MailParserTest {
                 text = "Recibiste una transferencia de Juan Pérez",
                 bigText = body,
                 postedAt = machAt,
-                key = "0|${MailSource.PACKAGE}|3|^sq_ig_i_personal|1",
             ),
             BankSource.MACH,
         )

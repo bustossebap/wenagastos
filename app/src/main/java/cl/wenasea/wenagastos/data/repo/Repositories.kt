@@ -207,6 +207,15 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     suspend fun deleteById(id: Long) = dao.deleteById(id)
 
+    /** Movimientos anotados en una cuenta, para que el diálogo de borrado diga cuántos son. */
+    suspend fun countForAccount(accountId: Long) = dao.countForAccount(accountId)
+
+    /**
+     * Borra todo lo anotado en una cuenta antes de reimportar sus cartolas. El corte de saldo no se
+     * toca: el saldo vuelve a lo que el banco dijo en ese corte.
+     */
+    suspend fun deleteForAccount(accountId: Long) = dao.deleteForAccount(accountId)
+
     /** La última fila que entró por cartola; `null` si nunca se importó ninguna. */
     suspend fun lastImported() = dao.lastImported()
 
@@ -340,8 +349,6 @@ class TransactionRepository(private val dao: TransactionDao) {
 class CaptureLogRepository(private val dao: CaptureLogDao) {
 
     fun observeRecent(limit: Int = 100) = dao.observeRecent(limit)
-
-    fun observeCount() = dao.observeCount()
 
     suspend fun add(log: CaptureLogEntity): Long {
         val id = dao.insert(log)

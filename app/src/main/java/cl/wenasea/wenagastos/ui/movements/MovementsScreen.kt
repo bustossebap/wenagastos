@@ -31,10 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
-import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Money
+import cl.wenasea.wenagastos.domain.Reports
 import cl.wenasea.wenagastos.ui.common.AddMovementButton
 import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.EmptyState
@@ -43,6 +43,7 @@ import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.MonthSwitcher
 import cl.wenasea.wenagastos.ui.common.TransactionRow
 import cl.wenasea.wenagastos.ui.common.VmFactories
+import cl.wenasea.wenagastos.ui.common.plural
 import cl.wenasea.wenagastos.ui.home.colorFor
 import cl.wenasea.wenagastos.ui.home.emojiFor
 import cl.wenasea.wenagastos.ui.home.subtitleFor
@@ -133,6 +134,16 @@ fun MovementsScreen(
             }
         }
 
+        // El bloque para agregar va pegado a los chips: el filtro de cuenta y el botón que anota un
+        // movimiento en esa cuenta son la misma pregunta, y al final de la lista había que
+        // scrollear todo un mes para encontrarlo.
+        item {
+            AddMovementButton(
+                onClick = onAddMovement,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+            )
+        }
+
         item {
             Column {
                 Row(
@@ -142,11 +153,7 @@ fun MovementsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (state.transactions.size == 1) {
-                            "1 movimiento"
-                        } else {
-                            "${state.transactions.size} movimientos"
-                        },
+                        text = plural(state.transactions.size, "movimiento", "movimientos"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -189,9 +196,9 @@ fun MovementsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
-                            val dayExpenses = dayTransactions
-                                .filter { it.direction == Direction.DEBIT && !it.isTransfer }
-                                .sumOf { it.amount }
+                            // Mismo criterio que el encabezado del mes: sin *Por revisar* ni
+                            // traspasos, para que un día nunca sume más que el total del mes.
+                            val dayExpenses = Reports.expenses(dayTransactions)
                             if (dayExpenses > 0) {
                                 Text(
                                     text = Money.format(dayExpenses),
@@ -220,13 +227,6 @@ fun MovementsScreen(
                     )
                 }
             }
-        }
-
-        item {
-            AddMovementButton(
-                onClick = onAddMovement,
-                modifier = Modifier.padding(top = 24.dp),
-            )
         }
     }
 }

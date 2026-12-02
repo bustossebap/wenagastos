@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +38,7 @@ import cl.wenasea.wenagastos.data.local.entity.CaptureOutcome
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.ui.common.EmptyState
 import cl.wenasea.wenagastos.ui.common.LocalContainer
+import cl.wenasea.wenagastos.ui.common.SubscreenHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
 
 /** Muestra lo que llegó por notificación y qué se hizo con eso. */
@@ -51,7 +51,7 @@ fun CaptureDiagnosticsScreen(
     val viewModel: CaptureDiagnosticsViewModel =
         viewModel(factory = VmFactories.captureDiagnostics(container))
     val entries by viewModel.entries.collectAsStateWithLifecycle()
-    val sources by viewModel.sources.collectAsStateWithLifecycle()
+    val sources by viewModel.statuses.collectAsStateWithLifecycle()
 
     // El permiso de notificaciones de un banco se cambia en Ajustes del sistema: al volver, la
     // lista de apps se relee sola y la fila deja de decir "Notificaciones apagadas".
@@ -70,33 +70,14 @@ fun CaptureDiagnosticsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = onBack,
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                    ) {
-                        Text("‹ Ajustes", fontSize = 14.sp)
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = viewModel::clear) {
-                        Text("Limpiar", fontSize = 13.sp)
-                    }
-                }
-                Text(
-                    text = "Captura de notificaciones",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "Solo se guardan los últimos 200 avisos",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SubscreenHeader(
+                title = "Captura de notificaciones",
+                subtitle = "Solo se guardan los últimos 200 avisos",
+                onBack = onBack,
+                backLabel = "‹ Ajustes",
+                actionLabel = "Limpiar",
+                onAction = viewModel::clear,
+            )
         }
 
         if (sources.isNotEmpty()) {

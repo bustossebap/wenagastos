@@ -26,10 +26,10 @@ class CaptureDiagnosticsViewModel(
         initialValue = emptyList(),
     )
 
-    private val statuses = MutableStateFlow<List<SourceRow>>(emptyList())
+    private val statusesFlow = MutableStateFlow<List<SourceRow>>(emptyList())
 
     /** Instalada, habilitada y con avisos: lo que hay que mirar cuando un movimiento no aparece. */
-    val sources: StateFlow<List<SourceRow>> = statuses
+    val statuses: StateFlow<List<SourceRow>> = statusesFlow
 
     init {
         refresh()
@@ -41,7 +41,7 @@ class CaptureDiagnosticsViewModel(
      */
     fun refresh() {
         viewModelScope.launch {
-            statuses.value = withContext(Dispatchers.IO) { lookup.rows() }
+            statusesFlow.value = withContext(Dispatchers.IO) { lookup.rows() }
         }
     }
 

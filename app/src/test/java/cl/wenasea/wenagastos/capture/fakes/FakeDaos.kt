@@ -88,6 +88,18 @@ class FakeTransactionDao : TransactionDao {
 
     override suspend fun getById(id: Long): TransactionEntity? = rows[id]
 
+    /** Espeja `SELECT COUNT(*) … WHERE accountId = :accountId`. */
+    override suspend fun countForAccount(accountId: Long): Int =
+        rows.values.count { it.accountId == accountId }
+
+    /** Espeja `DELETE … WHERE accountId = :accountId`; el corte no vive en esta tabla. */
+    override suspend fun deleteForAccount(accountId: Long): Int {
+        val doomed = rows.values.filter { it.accountId == accountId }.map { it.id }
+        doomed.forEach { rows.remove(it) }
+        if (doomed.isNotEmpty()) publish()
+        return doomed.size
+    }
+
     /** Espeja `BETWEEN :from AND :to` con `ORDER BY occurredAt ASC, id ASC LIMIT 1`. */
     override suspend fun findNearby(
         amount: Long,
@@ -542,8 +554,6 @@ class FakeCaptureLogDao : CaptureLogDao {
             compareByDescending<CaptureLogEntity> { it.postedAt }.thenByDescending { it.id },
         ).take(limit)
     }
-
-    override fun observeCount(): Flow<Int> = state.map { it.size }
 
     override suspend fun insert(log: CaptureLogEntity): Long {
         val id = if (log.id == 0L) nextId++ else log.id

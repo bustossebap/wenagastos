@@ -4,7 +4,6 @@ import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
 import cl.wenasea.wenagastos.data.local.entity.CategoryKind
 import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
-import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -64,13 +63,13 @@ object Reports {
     const val NEAR_RATIO = 0.8f
 
     fun counted(transactions: List<TransactionEntity>): List<TransactionEntity> =
-        transactions.filter { it.status == TransactionStatus.CONFIRMED && !it.isTransfer }
+        Spending.counted(transactions)
 
     fun expenses(transactions: List<TransactionEntity>): Long =
-        counted(transactions).filter { it.direction == Direction.DEBIT }.sumOf { it.amount }
+        Spending.expenses(transactions)
 
     fun income(transactions: List<TransactionEntity>): Long =
-        counted(transactions).filter { it.direction == Direction.CREDIT }.sumOf { it.amount }
+        Spending.income(transactions)
 
     /**
      * Gastos e ingresos de [months] (en orden, normalmente del más viejo al más nuevo). Los meses
@@ -80,7 +79,7 @@ object Reports {
         transactions: List<TransactionEntity>,
         months: List<YearMonth>,
     ): List<MonthPoint> {
-        val totals = counted(transactions).groupBy { YearMonth.from(Dates.toLocalDate(it.occurredAt)) }
+        val totals = Spending.counted(transactions).groupBy { YearMonth.from(Dates.toLocalDate(it.occurredAt)) }
         return months.map { month ->
             val ofMonth = totals[month].orEmpty()
             MonthPoint(
@@ -101,7 +100,7 @@ object Reports {
     ): List<CategoryTotal> {
         val total = expenses(monthTransactions)
         val byId = categories.associateBy { it.id }
-        return counted(monthTransactions)
+        return Spending.counted(monthTransactions)
             .filter { it.direction == Direction.DEBIT }
             .groupBy { it.categoryId }
             .map { (categoryId, group) ->
@@ -179,18 +178,6 @@ object Reports {
         .sortedByDescending { it.budget?.fraction ?: 0f }
 
     /**
-     * Los débitos confirmados del mes, traspasos **incluidos**.
-     *
-     * No sirve [counted] para partir el gasto en tres: descarta los traspasos justamente para los
-     * totales, así que filtrar su resultado por `isTransfer` daría siempre $0 —el bug que ya costó
-     * una vez en Saldos—. El desglose mira los débitos crudos y decide caso por caso.
-     */
-    private fun confirmedDebits(transactions: List<TransactionEntity>): List<TransactionEntity> =
-        transactions.filter {
-            it.status == TransactionStatus.CONFIRMED && it.direction == Direction.DEBIT
-        }
-
-    /**
      * Gasto fijo del mes: las cuotas de tarjeta.
      *
      * Es el mismo criterio de `Balances.fixedExpensesByAccount`, para que *Reportes* y el detalle de
@@ -198,15 +185,11 @@ object Reports {
      * la naturaleza FIJO de la categoría todavía no entra en este corte.
      */
     fun fixedExpenses(transactions: List<TransactionEntity>): Long =
-        confirmedDebits(transactions)
-            .filter { it.installmentTotal != null }
-            .sumOf { it.amount }
+        Spending.fixed(transactions)
 
     /** Gasto variable del mes: débitos sueltos, ni cuota ni traspaso. */
     fun variableExpenses(transactions: List<TransactionEntity>): Long =
-        confirmedDebits(transactions)
-            .filter { it.installmentTotal == null && !it.isTransfer }
-            .sumOf { it.amount }
+        Spending.variable(transactions)
 
     /**
      * Ahorro del mes: la pata que **sale** de un traspaso entre cuentas propias.
@@ -216,9 +199,7 @@ object Reports {
      * también es un traspaso y hoy cae acá.
      */
     fun savings(transactions: List<TransactionEntity>): Long =
-        confirmedDebits(transactions)
-            .filter { it.isTransfer }
-            .sumOf { it.amount }
+        Spending.savings(transactions)
 
     /** Suma de los presupuestos de las categorías de gasto activas. */
     fun totalBudget(categories: List<CategoryEntity>): Long = categories

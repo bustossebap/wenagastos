@@ -1,8 +1,7 @@
-package cl.wenasea.wenagastos.capture
+package cl.wenasea.wenagastos.data.repo
 
 import cl.wenasea.wenagastos.data.local.entity.Direction
-import cl.wenasea.wenagastos.data.repo.CategoryRepository
-import cl.wenasea.wenagastos.data.repo.MerchantRuleRepository
+import cl.wenasea.wenagastos.domain.MerchantCategories
 import cl.wenasea.wenagastos.domain.TextNorm
 
 /**

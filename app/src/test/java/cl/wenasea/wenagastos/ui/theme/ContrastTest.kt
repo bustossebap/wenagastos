@@ -50,6 +50,10 @@ class ContrastTest {
             Par("presupuesto excedido sobre tarjeta", paleta.presupuestoExcedido, tarjeta),
             Par("héroe: texto sobre el bloque", paleta.heroTexto, paleta.heroFondo),
             Par("héroe: cifra sobre el bloque", paleta.heroCifra, paleta.heroFondo),
+            // El héroe verde del tema claro: el rótulo y los valores son texto normal y van en
+            // tinta (5,08:1); la cifra es grande y el marino (4,39:1) le alcanza con 3:1.
+            Par("héroe verde: texto normal sobre salvia", Tinta, Salvia),
+            Par("héroe verde: cifra grande sobre salvia", Marino, Salvia, 3.0),
             // Teclas: el texto encendido va sobre `primary`, el apagado sobre el plano más alto.
             Par("tecla pisada", Crema, paleta.marino),
             Par("nota: barra de aviso sobre tarjeta", paleta.terracotaTexto, tarjeta, 3.0),

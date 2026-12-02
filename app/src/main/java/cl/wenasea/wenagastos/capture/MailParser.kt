@@ -113,30 +113,27 @@ object MailParser {
         val normalized = TextNorm.plain("${raw.title}\n$body")
         if (normalized.isEmpty()) return ParseResult.Rejected("Correo sin texto")
 
-        if (NOISE.any { it.containsMatchIn(normalized) }) {
-            return ParseResult.Rejected("Correo que no es un movimiento")
-        }
+        ParseSupport.rejectNoise(normalized, NOISE, "Correo que no es un movimiento")
+            ?.let { return ParseResult.Rejected(it) }
         // Sin esta señal, cualquier correo con un monto (una promo, un convenio) se guardaría.
         if (MOVEMENT.none { it.containsMatchIn(normalized) }) {
             return ParseResult.Rejected("Correo que no es un movimiento")
         }
 
         val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val amount = field(lines, "monto transferencia", "monto del movimiento", "monto")
-            ?.let { AmountExtractor.find(it) }
-            ?: AmountExtractor.find(body)
-            ?: return ParseResult.Rejected(
-                if (AmountExtractor.looksLikeBalanceOnly(body)) {
-                    "Es un saldo, no un movimiento"
-                } else {
-                    "No encontré un monto en pesos"
-                },
-            )
+        val amountTexts = listOfNotNull(
+            field(lines, "monto transferencia", "monto del movimiento", "monto"),
+            body,
+        )
+        val amount = when (val result = ParseSupport.amountOrReject(amountTexts)) {
+            is AmountResult.Found -> result.amount
+            is AmountResult.Rejected -> return ParseResult.Rejected(result.reason)
+        }
 
         val direction = direction(lines, body)
         val target = target(lines, direction)
         // Sin destinatario, "hacia/desde tu cuenta" es un traspaso entre cuentas propias.
-        val isTransfer = target == null && TransferDetector.isOwnAccountTransfer(body)
+        val isTransfer = ParseSupport.isOwnTransfer(body, hasTarget = target != null)
         val merchant = when {
             isTransfer -> TRANSFER
             target != null -> target

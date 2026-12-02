@@ -43,6 +43,7 @@ import cl.wenasea.wenagastos.ui.common.CategoryAvatar
 import cl.wenasea.wenagastos.ui.common.LedgerRule
 import cl.wenasea.wenagastos.ui.common.WenaChip
 import cl.wenasea.wenagastos.ui.common.asColor
+import cl.wenasea.wenagastos.ui.common.digitsOnly
 
 /** Los colores que ofrece el editor: la paleta de la app, no un selector infinito. */
 private val categoryColors = listOf(
@@ -345,7 +346,7 @@ internal fun CategoryEditDialog(
                 OutlinedTextField(
                     value = budget,
                     onValueChange = { input ->
-                        budget = input.filter { it.isDigit() }.take(12)
+                        budget = digitsOnly(input, 12)
                         error = null
                     },
                     label = { Text("Presupuesto mensual (opcional)") },

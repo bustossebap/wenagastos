@@ -47,6 +47,7 @@ import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Installments
 import cl.wenasea.wenagastos.domain.Money
 import cl.wenasea.wenagastos.domain.Reports
+import cl.wenasea.wenagastos.ui.common.BreakdownFigures
 import cl.wenasea.wenagastos.ui.common.BudgetProgress
 import cl.wenasea.wenagastos.ui.common.CategoryAvatar
 import cl.wenasea.wenagastos.ui.common.HeroBlock
@@ -61,6 +62,7 @@ import cl.wenasea.wenagastos.ui.common.budgetColor
 import cl.wenasea.wenagastos.ui.common.budgetOfLabel
 import cl.wenasea.wenagastos.ui.common.budgetPercentLabel
 import cl.wenasea.wenagastos.ui.common.budgetRemainingLabel
+import cl.wenasea.wenagastos.ui.common.digitsOnly
 import cl.wenasea.wenagastos.ui.theme.Wena
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -508,11 +510,12 @@ private fun MonthBreakdownCard(state: ReportsUiState) {
                 subtitle = Dates.monthLabel(state.month),
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BreakdownFigure("Fijos", state.fixedExpenses, Modifier.weight(1f))
-                BreakdownFigure("Variables", state.variableExpenses, Modifier.weight(1f))
-                BreakdownFigure("Ahorros", state.savings, Modifier.weight(1f))
-            }
+            BreakdownFigures(
+                fixed = state.fixedExpenses,
+                variable = state.variableExpenses,
+                savings = state.savings,
+                valueStyle = MaterialTheme.typography.bodyMedium,
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Fijos + variables es lo gastado del mes. Los ahorros pasan de una cuenta " +
@@ -521,23 +524,6 @@ private fun MonthBreakdownCard(state: ReportsUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/** Un número del desglose con su etiqueta, en la misma forma que usa la tarjeta de *Saldos*. */
-@Composable
-private fun BreakdownFigure(label: String, amount: Long, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = Money.format(amount),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }
 
@@ -815,7 +801,7 @@ private fun BudgetDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { input ->
-                        text = input.filter { it.isDigit() }
+                        text = digitsOnly(input)
                         showError = false
                     },
                     label = { Text("Monto mensual") },

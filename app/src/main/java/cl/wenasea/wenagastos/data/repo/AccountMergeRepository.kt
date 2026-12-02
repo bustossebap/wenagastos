@@ -15,27 +15,7 @@ data class MergePlan(
     val movements: Int,
     /** Traspasos entre las dos: se borran porque dejan de tener sentido. */
     val transfers: Int,
-) {
-    fun describe(): String = buildString {
-        append("«${merge.name}» pasa a ser parte de «${keep.name}». ")
-        if (movements > 0) {
-            append("Se mueven ")
-            append(if (movements == 1) "1 movimiento" else "$movements movimientos")
-            append(" a la cuenta que se queda. ")
-        } else {
-            append("No tiene movimientos que mover. ")
-        }
-        if (transfers > 0) {
-            append("Se borran ")
-            append(if (transfers == 1) "1 traspaso interno" else "$transfers traspasos internos")
-            append(" entre las dos, que al unirlas dejan de tener sentido. ")
-        }
-        if (parseNumbers(merge.cardLast4).isNotEmpty()) {
-            append("Sus números de tarjeta pasan a la cuenta que se queda. ")
-        }
-        append("«${merge.name}» desaparece.")
-    }
-}
+)
 
 /**
  * Ejecuta un bloque como una sola transacción. En la app es `database.withTransaction`; en las

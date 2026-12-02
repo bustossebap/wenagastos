@@ -50,7 +50,6 @@ data class ReportsUiState(
     val budgetSpent: Long = 0L,
     /** Las compras en cuotas que todavía se están pagando, de la que más debe a la que menos. */
     val installments: List<Installments.Plan> = emptyList(),
-    val loaded: Boolean = false,
 ) {
     val balance: Long get() = income - expenses
 }
@@ -188,7 +187,6 @@ class ReportsViewModel(
             budgetTotal = Reports.totalBudget(allCategories),
             budgetSpent = totals.filter { it.budget != null }.sumOf { it.spent },
             installments = Installments.plans(installmentTransactions),
-            loaded = true,
         )
     }
 

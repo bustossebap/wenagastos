@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.AccountSnapshotEntity
 import cl.wenasea.wenagastos.data.local.entity.SnapshotSource
+import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.SnapshotRepository
 import cl.wenasea.wenagastos.data.repo.TransactionRepository
@@ -14,6 +15,8 @@ import cl.wenasea.wenagastos.domain.Credit
 import cl.wenasea.wenagastos.domain.CreditUsage
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.InstitutionBalance
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,12 +27,12 @@ data class BalancesUiState(
     val institutions: List<InstitutionBalance> = emptyList(),
     /** Gasto del mes en curso por cuenta: lo que se lleva la tarjeta de cada cuenta. */
     val monthSpend: Map<Long, Long> = emptyMap(),
-    /** Cuotas fijas del mes por cuenta: tarjetas, suscripciones. */
-    val monthFixed: Map<Long, Long> = emptyMap(),
-    /** Gastos variables del mes por cuenta: débitos sueltos e impredecibles. */
-    val monthVariable: Map<Long, Long> = emptyMap(),
-    /** Ahorros del mes por cuenta: transferencias entre cuentas propias. */
-    val monthSavings: Map<Long, Long> = emptyMap(),
+    /** Cuotas fijas del mes (Fijos del desglose), solo cuentas de efectivo. */
+    val totalFixed: Long = 0L,
+    /** Gastos variables del mes, solo cuentas de efectivo. */
+    val totalVariable: Long = 0L,
+    /** Ahorros del mes (traspasos), solo cuentas de efectivo. */
+    val totalSavings: Long = 0L,
     /** Cupo, ciclo y compras del ciclo de cada tarjeta de crédito, por id de cuenta. */
     val credit: Map<Long, CreditUsage> = emptyMap(),
     val loaded: Boolean = false,
@@ -70,16 +73,13 @@ data class BalancesUiState(
 
     /** Cuántas tarjetas aportan al cupo disponible; el resto no tiene cupo o deuda escrita. */
     val creditKnown: Int get() = cards.count { credit[it.account.id]?.available != null }
-
-    /** Suma de gastos fijos por cuenta. */
-    val totalFixed: Long get() = cash.sumOf { row -> monthFixed[row.account.id] ?: 0L }
-
-    /** Suma de gastos variables por cuenta. */
-    val totalVariable: Long get() = cash.sumOf { row -> monthVariable[row.account.id] ?: 0L }
-
-    /** Suma de ahorros (transferencias) por cuenta. */
-    val totalSavings: Long get() = cash.sumOf { row -> monthSavings[row.account.id] ?: 0L }
 }
+
+/**
+ * El aviso que deja el borrado de movimientos de una cuenta: cuántos se fueron, o el error.
+ * La pantalla lo muestra y lo descarta.
+ */
+data class DeleteResult(val message: String, val failed: Boolean = false)
 
 /**
  * Saldos por cuenta (Fase 7).
@@ -96,7 +96,7 @@ data class BalancesUiState(
 class BalancesViewModel(
     accounts: AccountRepository,
     private val snapshots: SnapshotRepository,
-    transactions: TransactionRepository,
+    private val transactions: TransactionRepository,
 ) : ViewModel() {
 
     private val month = Dates.currentMonth()
@@ -108,6 +108,10 @@ class BalancesViewModel(
      */
     private val cycleFrom = Dates.monthStart(month.minusMonths(1))
 
+    /** Resultado del último borrado de movimientos: la pantalla lo muestra y lo descarta. */
+    private val _deleteResult = MutableStateFlow<DeleteResult?>(null)
+    val deleteResult: StateFlow<DeleteResult?> = _deleteResult
+
     val state: StateFlow<BalancesUiState> = combine(
     accounts.observeActive(),
     snapshots.observeAll(),
@@ -117,25 +121,15 @@ class BalancesViewModel(
 ) { active, cuts, afterCutoff, monthTransactions, cycleTransactions ->
     val institutions = Balances.institutions(active, cuts, afterCutoff)
     val monthSpend = Balances.monthSpendByAccount(monthTransactions, active)
-    // Tres cortes del mismo mes. No se reusa `monthSpendByAccount` con un filtro encima: ese
-    // criterio descarta los traspasos, así que los ahorros salían siempre en cero.
-    val monthFixed = active.associate {
-        it.id to Balances.fixedExpensesByAccount(monthTransactions, it.id)
-    }
-    val monthVariable = active.associate {
-        it.id to Balances.variableExpensesByAccount(monthTransactions, it.id)
-    }
-    val monthSavings = active.associate {
-        it.id to Balances.savingsByAccount(monthTransactions, it.id)
-    }
+    val rows = institutions.flatMap { it.accounts }
+    val (totalFixed, totalVariable, totalSavings) = breakdownTotals(rows, monthTransactions)
     BalancesUiState(
         institutions = institutions,
         monthSpend = monthSpend,
-        monthFixed = monthFixed,
-        monthVariable = monthVariable,
-        monthSavings = monthSavings,
-        credit = institutions
-            .flatMap { it.accounts }
+        totalFixed = totalFixed,
+        totalVariable = totalVariable,
+        totalSavings = totalSavings,
+        credit = rows
             .filter { it.account.kind == AccountKind.CREDIT }
             .associate { row -> row.account.id to Credit.usage(row.account, row.balance, cycleTransactions) },
         loaded = true,
@@ -176,6 +170,62 @@ class BalancesViewModel(
     fun clearBalance(accountId: Long) {
         viewModelScope.launch { snapshots.forgetLatest(accountId) }
     }
+
+    /** Cuántos movimientos tiene la cuenta: el diálogo de borrado lo dice antes de borrar. */
+    suspend fun countMovements(accountId: Long): Int = transactions.countForAccount(accountId)
+
+    /**
+     * Borra **todos** los movimientos de una cuenta para volver a importarla.
+     *
+     * No es «deshacer la última importación» (esa vive en `StatementImportRepository` y respeta lo
+     * que el usuario corrigió): acá se va todo, avisos incluidos, que es lo que hace falta cuando
+     * se reimporta el mes completo. El corte de saldo se queda, así que el saldo de la cuenta pasa
+     * a ser lo que el banco dijo en ese corte; y la otra pata de un traspaso, que está en otra
+     * cuenta, queda sin pareja.
+     */
+    fun deleteMovements(accountId: Long) {
+        viewModelScope.launch {
+            _deleteResult.value = try {
+                val removed = transactions.deleteForAccount(accountId)
+                DeleteResult(
+                    when (removed) {
+                        0 -> "No había movimientos para borrar."
+                        1 -> "Se borró 1 movimiento."
+                        else -> "Se borraron $removed movimientos."
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DeleteResult(
+                    "No se pudieron borrar los movimientos: ${e.message ?: e::class.java.simpleName}",
+                    failed = true,
+                )
+            }
+        }
+    }
+
+    /** La pantalla ya mostró el resultado del borrado. */
+    fun clearDeleteResult() {
+        _deleteResult.value = null
+    }
+}
+
+/**
+ * El desglose Fijos · Variables · Ahorros de Saldos. Suma solo las cuentas de efectivo: una
+ * tarjeta de crédito tiene su propio bloque y sus cuotas y compras son deuda, no gasto del mes de
+ * la cuenta (`docs/pruebas.md`). Devuelve (fijos, variables, ahorros).
+ */
+internal fun breakdownTotals(
+    rows: List<AccountBalance>,
+    monthTransactions: List<TransactionEntity>,
+): Triple<Long, Long, Long> {
+    val cash = rows.filter { it.account.kind != AccountKind.CREDIT }
+    return Triple(
+        cash.sumOf { Balances.fixedExpensesByAccount(monthTransactions, it.account.id) },
+        cash.sumOf { Balances.variableExpensesByAccount(monthTransactions, it.account.id) },
+        cash.sumOf { Balances.savingsByAccount(monthTransactions, it.account.id) },
+    )
 }
 
 /**

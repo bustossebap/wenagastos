@@ -12,8 +12,9 @@ La advertencia que vale para todas: las tareas instrumentadas desinstalan la app
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 ./gradlew :app:assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease        # R8 + shrinkResources; el APK sale sin firma (no se instala tal cual)
 ./gradlew :app:installDebug           # instala en el dispositivo conectado por adb
-./gradlew :app:testDebugUnitTest      # 359 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, saldos, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
+./gradlew :app:testDebugUnitTest      # 378 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, saldos, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
 # Con el teléfono y el emulador conectados a la vez hay que elegir uno: `ANDROID_SERIAL=<serial>`
 # (los seriales salen de `adb devices -l`). Sin él, Gradle instala el APK y corre las pruebas en
 # los dos, y el `adb` de los otros comandos se niega a adivinar.
@@ -89,7 +90,12 @@ En el emulador (o en el teléfono) se hace a mano, en **Ajustes → Datos**:
 
 3. **Restaurar** primero con una contraseña equivocada (tiene que aparecer *La contraseña no es la de este respaldo* y la base quedar intacta) y después con la correcta. Con la base cifrada ya no se puede mirar por dentro con `sqlite3`, así que el conteo se compara en la app (Movimientos del mes y Ajustes → Cuentas) o con el JSON exportado antes del respaldo.
 
-### Probar la importación de una cartola
+### Probar la importación de un documento de cuenta
+
+Los documentos tienen nombre propio en Chile y la app usa el del banco: **cartola** es la de la
+cuenta corriente con el ciclo ya cerrado, **estado de cuenta** es la de la tarjeta con el ciclo
+facturado y **últimos movimientos** es el ciclo que corre, en ambas. Para la app los tres son lo
+mismo: un archivo con fecha, descripción y monto.
 
 Sin una cartola real se arma una con la forma que tienen las chilenas —punto de miles, fecha `dd/mm/aaaa`, cargo y abono en columnas separadas, saldo en la última— y se deja en *Descargas* del teléfono:
 
@@ -109,13 +115,16 @@ La cartola que el banco entrega en **PDF** se importa igual, sin convertirla: se
 adb push ~/Downloads/cartola-26.pdf /sdcard/Download/cartola-26.pdf
 ```
 
-Si el banco entrega la planilla en el **`.xls` viejo** (el Excel 97-2003 de Falabella), la app lo rechaza a propósito —es un contenedor binario, no un ZIP— y el aviso pide abrirlo en Excel y guardarlo como `.xlsx` o CSV. Al pasar a CSV hay dos cosas que cuidar: dejarlo en orden **cronológico** (el banco lo lista al revés) y **comprobar el saldo corrido** fila a fila —anterior + abono − cargo = el saldo que trae esa fila—, porque una fila perdida en la conversión no se nota al importar y deja el corte mal. La cartola 8777 de noviembre se convirtió así: 20 movimientos y $910.109 de cierre.
+Si el banco entrega la planilla en el **`.xls` viejo** (el Excel 97-2003 de Falabella), se importa igual, sin convertirla: se copia al teléfono y se elige con el mismo botón. La cartola 8777 de noviembre (`reportCollection.xls`) tiene que entrar con **20 movimientos** y el cierre de **$840.634** al 26-11-2026, con `Transf para Pago Tarjeta CMR` ($415.773) como **traspaso** y sin filas salteadas. El aviso lo dice: *«Anoté 20 movimientos. 1 movimiento era un traspaso entre tus cuentas: no suma en gastos ni en ingresos… El saldo que informa quedó como cierre de la cuenta.»* Ojo con la cifra que muestran *Inicio* y *Saldos*: es el cierre **más lo que llegó después**, así que puede ser menor que el cierre y no es un error —el 27-11-2026 la cuenta quedó en **$819.634** porque entró por aviso un cargo de $21.000 del 27 que la cartola no trae—. Quedan afuera los `.xls` de Excel 95 y los que tienen contraseña: ahí el aviso dice que no pudo leer la tabla, y el camino es abrirlo en Excel y guardarlo como `.xlsx` o CSV —en ese caso, dejarlo en orden **cronológico** (el banco lo lista al revés) y **comprobar el saldo corrido** fila a fila, porque una fila perdida en la conversión no se nota al importar y deja el cierre mal.
 
 Si el archivo no trae una tabla con fecha y monto —un escaneo, por ejemplo— el aviso dice que no pudo leer la tabla y no anota nada, que es preferible a anotar montos al azar.
 
 Con el teléfono y el emulador conectados a la vez, todo lo de arriba lleva `-s <serial>` (`adb -s emulator-5554 push …`): sin `-s`, `adb` contesta *more than one device/emulator* y no hace nada.
 
-En **Ajustes → Datos → Importar cartola** se elige la cuenta y el archivo, y el aviso de la tarjeta tiene que decir *Anoté 3 movimientos. El saldo que informa quedó como corte de la cuenta.* En **Saldos** esa cuenta muestra *saldo al 03-11-2026 (cartola), sin movimientos después* —si la cuenta ya tenía movimientos posteriores al corte, la leyenda dice cuántos en vez de *sin movimientos después*—. Volver a importar el mismo archivo dice *Nada nuevo: los movimientos ya estaban anotados* —el saldo se informa pero no se guarda, porque el corte que ya tiene es igual de nuevo— y la cuenta sigue con **un solo** corte. Con la base cifrada, el conteo se compara en la app y no con `sqlite3`.
+En **Ajustes → Documentos de cuenta → Importar documento** se elige la cuenta y el archivo, y el aviso de la tarjeta tiene que decir *Anoté 3 movimientos. El saldo que informa quedó como cierre de la cuenta.* En **Saldos** esa cuenta muestra *saldo al 03-11-2026 (cartola), sin movimientos después* —si la cuenta ya tenía movimientos posteriores al cierre, la leyenda dice cuántos en vez de *sin movimientos después*—. Volver a importar el mismo archivo dice *Nada nuevo: los movimientos ya estaban anotados* —el saldo se informa pero no se guarda, porque el cierre que ya tiene es igual de nuevo— y la cuenta sigue con **un solo** cierre. Con la base cifrada, el conteo se compara en la app y no con `sqlite3`.
+
+La tarjeta **Documentos de cuenta** vive arriba de *Datos* y el aviso de la importación sale ahí, no en *Datos*. En el selector, cada cuenta dice qué documento pide —cartola, estado de cuenta o últimos movimientos; el efectivo no tiene— y **el orden de importación es del más viejo al más nuevo**, porque el cierre solo avanza: un documento viejo importado al final suma sus movimientos pero no corrige el saldo. En el A34 los documentos viven en `/sdcard/Documents/Bancos/` con una subcarpeta por banco, y se copian desde el Mac con `adb push` (`md5 -q` local contra `md5sum` en el teléfono para confirmar).
+
 
 ### Probar los traspasos y el desglose del mes
 
@@ -128,7 +137,7 @@ adb -s <serial> pull /sdcard/Download/<el-que-sea>.wena
 adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y en *Saldos* (Fijos · Variables · Ahorros). Después, en **Ajustes → Datos → Importar cartola**, reimportar la cartola de noviembre de cada cuenta: Santander `8777`, Santander `1483` y el estado de cuenta de la CMR. Reimportar no duplica nada — lo que ya estaba se reclama y lo que faltaba entra.
+Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y en *Saldos* (Fijos · Variables · Ahorros). Después, en **Ajustes → Documentos de cuenta → Importar documento**, reimportar la cartola de noviembre de cada cuenta: Santander `8777`, Santander `1483` y el estado de cuenta de la CMR. Reimportar no duplica nada — lo que ya estaba se reclama y lo que faltaba entra.
 
 **Movimientos.** Los traspasos que escribe el banco —«Traspaso Internet de Cta.Cte.», «Transf para Pago Tarjeta CMR», «Pago T. Crédito»— tienen que aparecer como **una sola fila** con `↔️` y «Santander → Falabella», no como dos movimientos sueltos con el mismo monto y sentido contrario. Una transferencia **a un nombre** (un tercero) se queda como movimiento normal: esa no es entre cuentas propias.
 
@@ -144,7 +153,37 @@ Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y e
 
 **Cuotas por pagar.** Las 6 compras en cuotas de la CMR tienen que sumar **$177.829** por pagar.
 
-Si algo sale mal, *Ajustes → Datos → Deshacer la última* borra lo que escribió la última importación y su corte; se corrige y se vuelve a importar.
+Si algo sale mal, *Ajustes → Documentos de cuenta → Deshacer la última* borra lo que escribió la última importación y su cierre; se corrige y se vuelve a importar.
+
+### Probar el borrado por cuenta y el detalle de las tarjetas
+
+En la JVM solo está fijado el contrato de `TransactionDao.deleteForAccount`
+(`DeleteMovementsForAccountTest`): borra lo de esa cuenta y deja lo demás. Las pantallas son
+Compose y se miran en el teléfono.
+
+Antes de tocar *Borrar movimientos*, **Ajustes → Datos → Crear respaldo**: el borrado no se
+deshace, y *Deshacer la última* no lo recupera —esa solo mira lo que escribió la última
+importación, y acá se van también los avisos—.
+
+1. **Inicio.** El bloque de arriba dice *Efectivo* con *Ver cuentas* y la cifra alineada a la
+   derecha, sobre la columna de los saldos. Abajo, *Tarjetas de crédito* con el cupo total en
+   azul y *Ver tarjetas*; cada fila muestra el **disponible** en negro y *Deuda $X* en rojo.
+   Un disponible negativo va en rojo, no en negro.
+2. ***Ver tarjetas*.** Una tarjeta por tarjeta: deuda, disponible, cupo, el ciclo que corre con
+   su corte y su vencimiento, y qué dijo el último estado de cuenta. Los números tienen que
+   coincidir con la cartola real del 26-11.
+3. **El héroe.** *Gastos del mes* queda en verde salvia **solo con el tema claro**; en oscuro
+   el bloque sigue en marino. Sobre el salvia, el rótulo y los valores van en tinta (5,08:1,
+   AA para texto normal) y la cifra grande en marino (4,39:1, suficiente para texto grande).
+   Si el rótulo o los valores se leen en marino, o si alguno queda lavado, es que volvió el
+   velo o el color viejo.
+4. **Movimientos.** El botón de agregar va justo debajo de los chips de cuenta, no al final de
+   la lista.
+5. **El borrado.** *Saldos* → la tarjeta de la cuenta → *Borrar movimientos*: dice cuántos son
+   y no deja confirmar en 0; *Cancelar* no toca nada. Al confirmar, esa cuenta queda sin
+   movimientos, su saldo vuelve al cierre del banco, las otras cuentas no cambian y la otra
+   pata de un traspaso sigue en su cuenta. Para dejar la cuenta como estaba:
+   *Ajustes → Documentos de cuenta → Importar documento*.
 
 ### Probar las compras en cuotas de la tarjeta Santander
 
@@ -156,9 +195,9 @@ precio completo y sin cuota.
 1. **Los fantasmas primero.** En *Movimientos* de la tarjeta están las 8 compras dos veces: una con
    el precio completo (`MERCADO PAGO 4 TCOM 26.990`, `CHILE VAPO SPA 134.990`, …) y otra con lo que
    se cobró (`4.498`, `11.249`, …). Reimportar no borra la del precio completo, porque el monto no
-   calza: se van con **Ajustes → Datos → Deshacer la última**, una vez por cada importación vieja
-   (borra en bloque solo lo que escribió esa importación —filas `CSV` de ese minuto— y su corte de
-   saldo; lo que entró por aviso y lo corregido a mano no se toca). Borrar la cuenta no sirve: la FK
+   calza: se van con **Ajustes → Documentos de cuenta → Deshacer la última**, una vez por cada importación vieja
+   (borra en bloque solo lo que escribió esa importación —filas `CSV` de ese minuto— y su cierre
+   de saldo; lo que entró por aviso y lo corregido a mano no se toca). Borrar la cuenta no sirve: la FK
    `transactions.accountId` es `CASCADE`, así que se lleva el historial, y por eso la app archiva la
    cuenta en vez de borrarla cuando tiene movimientos.
 2. **Importar el estado de cuenta**: las 8 quedan con su cuota —«en 6 cuotas», «en 12 cuotas»— y el

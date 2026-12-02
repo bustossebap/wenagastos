@@ -207,17 +207,20 @@ object StatementImport {
             .maxByOrNull { index -> movements.sumOf { cell(it, index).trim().length } }
             ?: return null
 
-        val template = StatementTemplate(
-            dateColumn = name(date),
-            merchantColumn = name(merchant),
-            debitColumn = if (debit >= 0) name(debit) else null,
-            creditColumn = if (credit >= 0) name(credit) else null,
-            amountColumn = if (amount >= 0) name(amount) else null,
-            balanceColumn = if (balance >= 0) name(balance) else null,
-            installmentColumn = if (installment >= 0) name(installment) else null,
-            installmentAmountColumn = if (installmentAmount >= 0) name(installmentAmount) else null,
-            originColumn = if (origin >= 0) name(origin) else null,
-        )
+        val template = StatementTemplate.fromColumns(
+            mapOf(
+                StatementTemplate.Field.DATE to name(date),
+                StatementTemplate.Field.MERCHANT to name(merchant),
+                StatementTemplate.Field.DEBIT to if (debit >= 0) name(debit) else null,
+                StatementTemplate.Field.CREDIT to if (credit >= 0) name(credit) else null,
+                StatementTemplate.Field.AMOUNT to if (amount >= 0) name(amount) else null,
+                StatementTemplate.Field.BALANCE to if (balance >= 0) name(balance) else null,
+                StatementTemplate.Field.INSTALLMENT to if (installment >= 0) name(installment) else null,
+                StatementTemplate.Field.INSTALLMENT_AMOUNT to
+                    if (installmentAmount >= 0) name(installmentAmount) else null,
+                StatementTemplate.Field.ORIGIN to if (origin >= 0) name(origin) else null,
+            ),
+        ) ?: return null
         val columns = Columns(
             date = date,
             merchant = merchant,
