@@ -207,6 +207,24 @@ class FakeTransactionDao : TransactionDao {
             it.createdAt >= since && it.updatedAt > it.createdAt
     }
 
+    /** Espeja `WHERE source = 'CSV' ORDER BY createdAt DESC, id DESC`. */
+    override suspend fun importedRows(): List<TransactionEntity> = rows.values
+        .filter { it.source == TransactionSource.CSV }
+        .sortedWith(
+            compareByDescending<TransactionEntity> { it.createdAt }.thenByDescending { it.id },
+        )
+
+    /** Espeja el borrado por cuenta y ventana, sin mirar `updatedAt`. */
+    override suspend fun deleteImportedWindow(accountId: Long, from: Long, until: Long): Int {
+        val doomed = rows.values.filter {
+            it.source == TransactionSource.CSV && it.accountId == accountId &&
+                it.createdAt >= from && it.createdAt < until
+        }
+        doomed.forEach { rows.remove(it.id) }
+        publish()
+        return doomed.size
+    }
+
     private fun internalTransfer(tx: TransactionEntity, a: Long, b: Long): Boolean {
         val target = tx.transferAccountId ?: return false
         return (tx.accountId == a && target == b) || (tx.accountId == b && target == a)
@@ -396,6 +414,16 @@ class FakeAccountSnapshotDao : AccountSnapshotDao {
     override suspend fun lastImported(): AccountSnapshotEntity? = rows.values
         .filter { it.source == SnapshotSource.CARTOLA }
         .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
+
+    /** Espeja el filtro por cuenta y ventana sobre los cortes que dejó una cartola. */
+    override suspend fun importedWindow(
+        accountId: Long,
+        from: Long,
+        until: Long,
+    ): List<AccountSnapshotEntity> = rows.values.filter {
+        it.source == SnapshotSource.CARTOLA && it.accountId == accountId &&
+            it.createdAt >= from && it.createdAt < until
+    }
 
     override suspend fun insert(snapshot: AccountSnapshotEntity): Long {
         val id = if (snapshot.id == 0L) nextId++ else snapshot.id

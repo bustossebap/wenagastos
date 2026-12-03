@@ -17,7 +17,7 @@ enum class AccountKind(val label: String) {
     CHECKING("Cuenta corriente"),
     DEBIT("Tarjeta de débito"),
     CREDIT("Tarjeta de crédito"),
-    SAVINGS("Ahorro / billetera"),
+    SAVINGS("Cuenta vista"),
     CASH("Efectivo"),
 }
 

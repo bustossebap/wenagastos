@@ -41,6 +41,17 @@ interface AccountSnapshotDao {
     )
     suspend fun lastImported(): AccountSnapshotEntity?
 
+    /** Los cortes que dejó una cartola en una ventana: se olvidan al borrar ese documento. */
+    @Query(
+        "SELECT * FROM account_snapshots WHERE source = 'CARTOLA' AND accountId = :accountId " +
+            "AND createdAt >= :from AND createdAt < :until",
+    )
+    suspend fun importedWindow(
+        accountId: Long,
+        from: Long,
+        until: Long,
+    ): List<AccountSnapshotEntity>
+
     @Insert
     suspend fun insert(snapshot: AccountSnapshotEntity): Long
 

@@ -78,6 +78,16 @@ data class UndoReport(
 )
 
 /**
+ * Una cartola ya importada. Alcanza con el instante en que escribió sus filas y la cuenta para
+ * poder sacarla: la importación no se guarda como tal, se reconoce por ese momento.
+ */
+data class ImportedDocument(
+    val at: Long,
+    val accountId: Long,
+    val movements: Int,
+)
+
+/**
  * Escribe en la base lo que [StatementImport] leyó de la cartola.
  *
  * Tres reglas, todas para que importar dos veces el mismo mes no ensucie nada:
@@ -473,6 +483,55 @@ class StatementImportRepository(
             notes = if (learned != null) null else existing.notes,
             rawText = existing.rawText ?: row.rawText,
         )
+    }
+
+    /**
+     * Las importaciones que quedaron anotadas, de la más nueva a la más vieja.
+     *
+     * Igual que [undoLast], no hay una tabla de importaciones: cada documento se reconoce por el
+     * momento en que escribió sus filas, que caben dentro de [IMPORT_WINDOW].
+     */
+    suspend fun importedDocuments(): List<ImportedDocument> {
+        val rows = transactions.importedRows()
+        val documents = mutableListOf<ImportedDocument>()
+        var anchor = Long.MIN_VALUE
+        var accountId = -1L
+        var movements = 0
+        for (row in rows) {
+            val sameDocument = anchor != Long.MIN_VALUE &&
+                row.accountId == accountId &&
+                anchor - row.createdAt <= IMPORT_WINDOW
+            if (!sameDocument) {
+                if (anchor != Long.MIN_VALUE) {
+                    documents += ImportedDocument(anchor, accountId, movements)
+                }
+                anchor = row.createdAt
+                accountId = row.accountId
+                movements = 0
+            }
+            movements++
+        }
+        if (anchor != Long.MIN_VALUE) documents += ImportedDocument(anchor, accountId, movements)
+        return documents
+    }
+
+    /**
+     * Borra una cartola ya importada: sus movimientos y el corte de saldo que dejó.
+     *
+     * A diferencia de [undoLast], acá se va **todo** lo que el documento escribió, incluso lo que
+     * el usuario corrigió después: la acción es «sacar este documento», no «deshacer el último».
+     */
+    suspend fun deleteDocument(document: ImportedDocument): UndoReport? = runner.run {
+        val from = document.at - IMPORT_WINDOW
+        val until = document.at + IMPORT_WINDOW
+        val removed = transactions.deleteImportedWindow(document.accountId, from, until)
+        val forgotten = snapshots.importedWindow(document.accountId, from, until)
+        forgotten.forEach { snapshots.delete(it.id) }
+        if (removed == 0 && forgotten.isEmpty()) {
+            null
+        } else {
+            UndoReport(removed = removed, kept = 0, balanceForgotten = forgotten.isNotEmpty())
+        }
     }
 
     /**

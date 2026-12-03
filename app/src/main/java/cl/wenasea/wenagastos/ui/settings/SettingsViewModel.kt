@@ -11,6 +11,7 @@ import cl.wenasea.wenagastos.data.local.entity.Institution
 import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.BackupRepository
+import cl.wenasea.wenagastos.data.repo.ImportedDocument
 import cl.wenasea.wenagastos.data.repo.MergePlan
 import cl.wenasea.wenagastos.data.repo.StatementImportRepository
 import cl.wenasea.wenagastos.domain.Credit
@@ -57,6 +58,8 @@ data class SettingsUiState(
     val busy: Boolean = false,
     /** Fusión pendiente de confirmar: la pantalla muestra qué va a pasar antes de tocar nada. */
     val mergePlan: MergePlan? = null,
+    /** Los documentos que ya entraron por cartola, para poder sacar uno equivocado. */
+    val documents: List<ImportedDocument> = emptyList(),
 ) {
     fun movementCount(account: AccountEntity): Int = movementCounts[account.id] ?: 0
 }
@@ -313,11 +316,22 @@ class SettingsViewModel(
     }
 
     /**
-     * Deshace la última importación: borra sus movimientos y olvida su corte de saldo. Si no hay
-     * ninguna, lo dice en vez de fallar.
+     * Llena la lista de documentos importados: se llama al abrir el diálogo de borrar, porque la
+     * agrupación de filas por importación se hace en el repositorio y no en la pantalla.
      */
-    fun undoLastImport() = runTask(fromDocuments = true) {
-        statements.undoLast()?.describe() ?: "No hay ninguna importación que deshacer."
+    fun loadDocuments() {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { statements.importedDocuments() }
+            local.update { it.copy(documents = loaded) }
+        }
+    }
+
+    /**
+     * Borra una cartola ya importada: sus movimientos y el cierre de saldo que dejó. Se lleva
+     * también lo que se haya corregido sobre esas filas, porque la acción es sacar el documento.
+     */
+    fun deleteDocument(document: ImportedDocument) = runTask(fromDocuments = true) {
+        statements.deleteDocument(document)?.describeDocument() ?: "No encontré esa importación."
     }
 
     /**

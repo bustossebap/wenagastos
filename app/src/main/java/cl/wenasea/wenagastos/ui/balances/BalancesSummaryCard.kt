@@ -31,8 +31,8 @@ import cl.wenasea.wenagastos.ui.common.VmFactories
 /**
  * Tarjeta de saldos del inicio, en dos bloques que no se mezclan.
  *
- * Arriba, **la plata** bajo el título «Efectivo»: una fila por cuenta de efectivo (cta. cte.,
- * ahorro/billetera, efectivo) y su suma. Abajo, **lo que se debe**: una fila por tarjeta de crédito
+ * Arriba, **la plata** bajo el título «Cuentas Bancarias»: una fila por cuenta de efectivo (cta. cte.,
+ * vista/ahorro, efectivo) y su suma. Abajo, **lo que se debe**: una fila por tarjeta de crédito
  * con el cupo disponible en negro y la deuda en rojo —deuda y disponible son la misma resta al
  * revés, y se muestran separados porque el disponible es lo que se puede gastar y la deuda lo que
  * ya se gastó—, más el cupo total arriba del bloque. La deuda de una tarjeta no se resta del
@@ -59,16 +59,18 @@ fun BalancesSummaryCard(
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             // «Saldos» como título de la tarjeta se fue: el bloque de arriba es la plata que hay y
-            // se llama por su nombre. El detalle completo sigue detrás de «Ver cuentas».
+            // se llama por su nombre. «Efectivo» se fue también: esa plata vive en las cuentas
+            // bancarias, y nombrarla así hacía pensar en billetes. El detalle sigue detrás de
+            // «Ver cuentas».
             SectionHeader(
-                title = "Efectivo",
+                title = "Cuentas Bancarias",
                 actionLabel = "Ver cuentas",
                 onAction = onOpen,
             )
 
             if (state.hasBalances) {
-                // Sin etiqueta: el título ya dice «Efectivo». Alineado a la derecha para caer sobre
-                // la columna de los saldos de abajo.
+                // Sin etiqueta: el título ya dice «Cuentas Bancarias». Alineado a la derecha para
+                // caer sobre la columna de los saldos de abajo.
                 Text(
                     text = Money.format(state.total),
                     style = MaterialTheme.typography.titleMedium,

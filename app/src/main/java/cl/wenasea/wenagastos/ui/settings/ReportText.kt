@@ -119,6 +119,21 @@ internal fun UndoReport.describe(): String = buildString {
     append(if (balanceForgotten) " También olvidé el saldo de cierre que traía." else "")
 }
 
+/** Lo que quedó al borrar un documento importado, para el aviso de Ajustes. */
+internal fun UndoReport.describeDocument(): String = buildString {
+    when {
+        removed == 0 -> append("No borré ningún movimiento.")
+        removed == 1 -> append("Borré 1 movimiento del documento.")
+        else -> append("Borré $removed movimientos del documento.")
+    }
+    if (kept > 0) {
+        append(" ")
+        append(if (kept == 1) "Dejé 1 que revisaste" else "Dejé $kept que revisaste")
+        append(": eso ya no es lo que decía el archivo.")
+    }
+    append(if (balanceForgotten) " También olvidé el saldo de cierre que traía." else "")
+}
+
 /** El resumen que la fusión muestra antes de tocar nada. */
 internal fun MergePlan.describe(): String = buildString {
     append("«${merge.name}» pasa a ser parte de «${keep.name}». ")

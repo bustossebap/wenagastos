@@ -258,6 +258,26 @@ interface TransactionDao {
     suspend fun lastImported(): TransactionEntity?
 
     /**
+     * Las filas que entraron por cartola, de la más nueva a la más vieja: Ajustes las agrupa en
+     * documentos por el momento en que se escribieron.
+     */
+    @Query("SELECT * FROM transactions WHERE source = 'CSV' ORDER BY createdAt DESC, id DESC")
+    suspend fun importedRows(): List<TransactionEntity>
+
+    /**
+     * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo
+     * que el usuario había corregido sobre esas filas.
+     */
+    @Query(
+        """
+        DELETE FROM transactions
+        WHERE source = 'CSV' AND accountId = :accountId
+          AND createdAt >= :from AND createdAt < :until
+        """,
+    )
+    suspend fun deleteImportedWindow(accountId: Long, from: Long, until: Long): Int
+
+    /**
      * Borra lo que anotó una importación. Se pide `updatedAt <= createdAt` a propósito: un
      * movimiento que el usuario revisó o corrigió después ya no es "lo que dijo la cartola", y
      * deshacer la importación no puede llevarse ese trabajo.

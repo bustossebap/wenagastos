@@ -67,6 +67,10 @@ class SnapshotRepository(private val dao: AccountSnapshotDao) {
     /** El último corte que dejó una cartola, con la cuenta y el momento en que entró. */
     suspend fun lastImported() = dao.lastImported()
 
+    /** Los cortes que dejó una cartola en una ventana: se olvidan al borrar ese documento. */
+    suspend fun importedWindow(accountId: Long, from: Long, until: Long) =
+        dao.importedWindow(accountId, from, until)
+
     /** Borra el corte vigente: el saldo vuelve a no saberse y manda el corte anterior, si hay. */
     suspend fun forgetLatest(accountId: Long) {
         dao.latestFor(accountId)?.let { dao.deleteById(it.id) }
@@ -209,6 +213,16 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     /** Movimientos anotados en una cuenta, para que el diálogo de borrado diga cuántos son. */
     suspend fun countForAccount(accountId: Long) = dao.countForAccount(accountId)
+
+    /** Las filas que entraron por cartola, de la más nueva a la más vieja. */
+    suspend fun importedRows() = dao.importedRows()
+
+    /**
+     * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo
+     * que el usuario había corregido sobre esas filas.
+     */
+    suspend fun deleteImportedWindow(accountId: Long, from: Long, until: Long) =
+        dao.deleteImportedWindow(accountId, from, until)
 
     /**
      * Borra todo lo anotado en una cuenta antes de reimportar sus cartolas. El corte de saldo no se

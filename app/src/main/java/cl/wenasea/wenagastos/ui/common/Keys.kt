@@ -1,6 +1,7 @@
 package cl.wenasea.wenagastos.ui.common
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,9 @@ import androidx.compose.ui.unit.dp
  *
  * [containerColor] y [contentColor] existen para los bloques de color: sobre el marino del héroe
  * o de la portada, el botón va en trigo con tinta encima, porque marino sobre marino no se ve.
+ *
+ * [outlineColor] deja la tecla hueca con borde: es la acción secundaria al lado de la principal,
+ * como «Borrar documento» junto a «Importar documento».
  */
 @Composable
 fun WenaButton(
@@ -49,11 +53,13 @@ fun WenaButton(
     enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    outlineColor: Color? = null,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(5.dp),
+        border = outlineColor?.let { BorderStroke(1.dp, it) },
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,

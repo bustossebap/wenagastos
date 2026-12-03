@@ -31,7 +31,6 @@ import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.domain.accountNumber
 import cl.wenasea.wenagastos.domain.cardNumbers
 import cl.wenasea.wenagastos.ui.common.BankLogo
-import cl.wenasea.wenagastos.ui.common.LedgerRule
 import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.SectionHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
@@ -94,20 +93,20 @@ fun SettingsScreen(
         }
 
         item {
-            StatementsCard(
-                state = state,
-                onImportStatement = viewModel::importStatement,
-                onUndoImport = viewModel::undoLastImport,
+            Text(
+                text = "Tus Datos Bancarios",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
         item {
-            DataCard(
+            StatementsCard(
                 state = state,
-                onExportCsv = viewModel::exportCsv,
-                onExportJson = viewModel::exportJson,
-                onCreateBackup = viewModel::createBackup,
-                onRestoreBackup = viewModel::restoreBackup,
+                onImportStatement = viewModel::importStatement,
+                onOpenDocuments = viewModel::loadDocuments,
+                onDeleteDocument = viewModel::deleteDocument,
             )
         }
 
@@ -120,68 +119,46 @@ fun SettingsScreen(
                         onAction = { editTarget = AccountEditTarget(account = null) },
                     )
                     Text(
-                        text = "Cada cuenta tiene el número que aparece en las transferencias y " +
-                            "los de sus tarjetas de débito: la plata de la tarjeta es la de la " +
-                            "cuenta, así que no se anota aparte. Una tarjeta de crédito sí es " +
-                            "una cuenta propia, porque se debe aparte.",
+                        text = "Ojo: si usas tarjeta de débito incluye esos datos en la cuenta " +
+                            "bancaria correspondiente.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    state.accounts.forEachIndexed { index, account ->
-                        val movements = state.movementCount(account)
-                        if (index > 0) LedgerRule(modifier = Modifier.padding(top = 12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { editTarget = AccountEditTarget(account) }
-                                .padding(top = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            BankLogo(
-                                institution = account.institution,
-                                colorHex = account.colorHex,
-                                size = 34,
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = account.name,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = if (account.isActive) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                    if (!account.isActive) {
-                                        Text(
-                                            text = "archivada",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(start = 8.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = buildString {
-                                        append(account.institution.label)
-                                        append(" · ")
-                                        append(account.kind.label)
-                                        append(" · ")
-                                        append(account.numbersLabel())
-                                        append(" · ")
-                                        append(plural(movements, "movimiento", "movimientos"))
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                    val bankAccounts = state.accounts.filter { it.kind != AccountKind.CREDIT }
+                    val creditCards = state.accounts.filter { it.kind == AccountKind.CREDIT }
+                    if (bankAccounts.isNotEmpty()) {
+                        GroupLabel(text = "Cuentas Corrientes/Vista")
+                    }
+                    bankAccounts.forEach { account ->
+                        AccountRow(
+                            account = account,
+                            movements = state.movementCount(account),
+                            onClick = { editTarget = AccountEditTarget(account) },
+                        )
+                    }
+                    if (creditCards.isNotEmpty()) {
+                        GroupLabel(text = "Tarjetas de Crédito")
+                    }
+                    creditCards.forEach { account ->
+                        AccountRow(
+                            account = account,
+                            movements = state.movementCount(account),
+                            onClick = { editTarget = AccountEditTarget(account) },
+                        )
                     }
                 }
             }
+        }
+
+        item {
+            DataCard(
+                state = state,
+                onExportCsv = viewModel::exportCsv,
+                onExportJson = viewModel::exportJson,
+                onCreateBackup = viewModel::createBackup,
+                onRestoreBackup = viewModel::restoreBackup,
+            )
         }
 
         item {
@@ -284,6 +261,75 @@ private fun AccountEntity.numbersLabel(): String {
         account == null -> cards.joinToString(" · ") { "•••• $it" }
         cards.isEmpty() -> "•••• $account"
         else -> "•••• $account + débito " + cards.joinToString(" · ") { "•••• $it" }
+    }
+}
+
+/** Encabezado de cada grupo dentro de «Cuentas»: corriente/vista arriba, crédito abajo. */
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 2.dp),
+    )
+}
+
+/** Una cuenta en la lista de Ajustes: logo, nombre y el detalle del número y los movimientos. */
+@Composable
+private fun AccountRow(
+    account: AccountEntity,
+    movements: Int,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BankLogo(
+            institution = account.institution,
+            colorHex = account.colorHex,
+            size = 34,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (account.isActive) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                if (!account.isActive) {
+                    Text(
+                        text = "archivada",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            Text(
+                text = buildString {
+                    append(account.institution.label)
+                    append(" · ")
+                    append(account.kind.label)
+                    append(" · ")
+                    append(account.numbersLabel())
+                    append(" · ")
+                    append(plural(movements, "movimiento", "movimientos"))
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -21,6 +21,7 @@ import cl.wenasea.wenagastos.importexport.Csv
 import cl.wenasea.wenagastos.importexport.StatementImport
 import cl.wenasea.wenagastos.importexport.StatementSummary
 import cl.wenasea.wenagastos.ui.settings.describe
+import cl.wenasea.wenagastos.ui.settings.describeDocument
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -249,6 +250,81 @@ class StatementImportRepositoryTest {
         val row = stored().single()
         assertEquals(TransactionStatus.PENDING, row.status)
         assertTrue(row.notes!!.contains("no traía el comercio"))
+    }
+
+    @Test
+    fun `las importaciones se listan como documentos separados`() = runBlocking {
+        val monthAgo = System.currentTimeMillis() - 30 * 86_400_000L
+        movements.seed(previousImport(monthAgo))
+        repository.import(
+            accountId,
+            sheet(
+                "Fecha;Descripción;Monto\n" +
+                    "18/11/2026;LIDER;12.345\n" +
+                    "18/11/2026;JUMBO;8.000\n",
+            ),
+        )
+
+        val documents = repository.importedDocuments()
+
+        // Dos archivos importados en momentos distintos son dos documentos, no uno.
+        assertEquals(2, documents.size)
+        assertEquals(2, documents.first().movements)
+        assertEquals(1, documents.last().movements)
+        assertEquals(monthAgo, documents.last().at)
+    }
+
+    @Test
+    fun `borrar el documento se lleva lo que se edito despues`() = runBlocking {
+        repository.import(
+            accountId,
+            sheet(
+                "Fecha;Descripción;Monto\n" +
+                    "18/11/2026;LIDER;12.345\n" +
+                    "18/11/2026;JUMBO;8.000\n",
+            ),
+        )
+        val edited = stored().first { it.merchantRaw == "JUMBO" }
+        movements.update(edited.copy(merchantRaw = "Jumbo Costanera", updatedAt = edited.createdAt + 5_000))
+
+        val report = repository.deleteDocument(repository.importedDocuments().single())!!
+
+        // A diferencia de «deshacer», acá el documento se va entero aunque se haya corregido.
+        assertEquals(2, report.removed)
+        assertEquals(0, report.kept)
+        assertTrue(stored().isEmpty())
+        assertTrue(report.describeDocument().contains("Borré 2 movimientos del documento"))
+    }
+
+    @Test
+    fun `borrar un documento no toca la importacion anterior`() = runBlocking {
+        val monthAgo = System.currentTimeMillis() - 30 * 86_400_000L
+        movements.seed(previousImport(monthAgo))
+        snapshots.seed(
+            AccountSnapshotEntity(
+                accountId = accountId,
+                asOf = monthAgo,
+                balance = 1_500_000L,
+                source = SnapshotSource.CARTOLA,
+                createdAt = monthAgo,
+            ),
+        )
+        repository.import(
+            accountId,
+            sheet(
+                "Fecha;Descripción;Cargo;Abono;Saldo\n" +
+                    "18/11/2026;LIDER;12.345;;1.234.567\n",
+            ),
+            now = Dates.endOfDay(LocalDate.of(2026, 12, 1)),
+        )
+
+        val latest = repository.importedDocuments().first()
+        val report = repository.deleteDocument(latest)!!
+
+        assertEquals(1, report.removed)
+        assertTrue(report.balanceForgotten)
+        assertEquals("UNIMARC OCTUBRE", stored().single().merchantRaw)
+        assertEquals(monthAgo, snapshots.stored.single().createdAt)
     }
 
     /** Un movimiento de la cartola del mes pasado: se quedó ahí, con su propio momento de entrada. */
