@@ -243,6 +243,26 @@ class FakeTransactionDao : TransactionDao {
         return 1
     }
 
+    /** Espeja `WHERE status = 'PENDING' ORDER BY occurredAt DESC, id DESC`. */
+    override suspend fun pending(): List<TransactionEntity> = rows.values
+        .filter { it.status == TransactionStatus.PENDING }
+        .sortedWith(
+            compareByDescending<TransactionEntity> { it.occurredAt }.thenByDescending { it.id },
+        )
+
+    /** Espeja la confirmación de un pendiente: categoría puesta y nota del motivo borrada. */
+    override suspend fun confirm(id: Long, categoryId: Long, now: Long): Int {
+        val row = rows[id] ?: return 0
+        rows[id] = row.copy(
+            status = TransactionStatus.CONFIRMED,
+            categoryId = categoryId,
+            notes = null,
+            updatedAt = now,
+        )
+        publish()
+        return 1
+    }
+
     private fun internalTransfer(tx: TransactionEntity, a: Long, b: Long): Boolean {
         val target = tx.transferAccountId ?: return false
         return (tx.accountId == a && target == b) || (tx.accountId == b && target == a)

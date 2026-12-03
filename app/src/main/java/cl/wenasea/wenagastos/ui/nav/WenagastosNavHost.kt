@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,7 @@ import cl.wenasea.wenagastos.ui.editor.TransactionEditorScreen
 import cl.wenasea.wenagastos.ui.home.DashboardScreen
 import cl.wenasea.wenagastos.ui.movements.MovementsScreen
 import cl.wenasea.wenagastos.ui.reports.ReportsScreen
+import cl.wenasea.wenagastos.ui.review.ReviewScreen
 import cl.wenasea.wenagastos.ui.settings.MerchantRulesScreen
 import cl.wenasea.wenagastos.ui.settings.SettingsScreen
 import cl.wenasea.wenagastos.ui.settings.TrainingScreen
@@ -60,6 +63,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val RULES = "rules"
     const val TRAINING = "training"
+    const val REVIEW = "review"
     const val CAPTURE = "capture"
     const val BALANCES = "balances"
     const val CARDS = "cards"
@@ -109,6 +113,7 @@ private val tabRoutes = tabs.map { it.route }
 @Composable
 fun WenagastosNavHost() {
     val navController = rememberNavController()
+    val paleta = Wena.paleta
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showChrome = currentRoute in tabRoutes
@@ -143,6 +148,7 @@ fun WenagastosNavHost() {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         bottomBar = {
             if (showChrome) {
                 WenaNavBar(currentRoute = currentRoute, onSelect = { route -> openTab(route) })
@@ -152,7 +158,13 @@ fun WenagastosNavHost() {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding),
+            // El papel no es un color plano: baja un peldaño hacia el fondo, para que las tarjetas
+            // se despeguen sin sombras.
+            modifier = Modifier
+                .padding(innerPadding)
+                .background(
+                    Brush.verticalGradient(listOf(paleta.fondo, paleta.papelHondo)),
+                ),
         ) {
             composable(Routes.HOME) {
                 DashboardScreen(
@@ -166,6 +178,7 @@ fun WenagastosNavHost() {
                     onOpenCards = { navController.navigate(Routes.CARDS) },
                     onOpenSettings = { openTab(Routes.SETTINGS) },
                     onOpenDiagnostics = { navController.navigate(Routes.CAPTURE) },
+                    onOpenReview = { navController.navigate(Routes.REVIEW) },
                 )
             }
             composable(
@@ -206,6 +219,9 @@ fun WenagastosNavHost() {
             }
             composable(Routes.TRAINING) {
                 TrainingScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.REVIEW) {
+                ReviewScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.CAPTURE) {
                 CaptureDiagnosticsScreen(onBack = { navController.popBackStack() })

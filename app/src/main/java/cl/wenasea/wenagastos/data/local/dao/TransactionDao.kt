@@ -281,6 +281,19 @@ interface TransactionDao {
     )
     suspend fun setCategory(id: Long, categoryId: Long, now: Long): Int
 
+    /** Los movimientos que esperan revisión, del más nuevo al más viejo. */
+    @Query(
+        "SELECT * FROM transactions WHERE status = 'PENDING' ORDER BY occurredAt DESC, id DESC",
+    )
+    suspend fun pending(): List<TransactionEntity>
+
+    /** Confirma un pendiente con su categoría y le limpia la nota del motivo. */
+    @Query(
+        "UPDATE transactions SET status = 'CONFIRMED', categoryId = :categoryId, notes = NULL, " +
+            "updatedAt = :now WHERE id = :id",
+    )
+    suspend fun confirm(id: Long, categoryId: Long, now: Long): Int
+
     /**
      * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo
      * que el usuario había corregido sobre esas filas.

@@ -258,6 +258,13 @@ class TransactionRepository(private val dao: TransactionDao) {
     suspend fun setCategory(id: Long, categoryId: Long): Int =
         dao.setCategory(id, categoryId, System.currentTimeMillis())
 
+    /** Los movimientos que esperan revisión. */
+    suspend fun pending() = dao.pending()
+
+    /** Confirma un pendiente con su categoría y le limpia la nota del motivo. */
+    suspend fun confirm(id: Long, categoryId: Long): Int =
+        dao.confirm(id, categoryId, System.currentTimeMillis())
+
     /**
      * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo
      * que el usuario había corregido sobre esas filas.

@@ -40,6 +40,7 @@ import cl.wenasea.wenagastos.ui.common.SectionHeader
 import cl.wenasea.wenagastos.ui.common.ShareBar
 import cl.wenasea.wenagastos.ui.common.TransactionRow
 import cl.wenasea.wenagastos.ui.common.VmFactories
+import cl.wenasea.wenagastos.ui.common.WenaButton
 import cl.wenasea.wenagastos.ui.common.asColor
 import cl.wenasea.wenagastos.ui.common.budgetColor
 import cl.wenasea.wenagastos.ui.common.budgetPercentLabel
@@ -64,6 +65,7 @@ fun DashboardScreen(
     onOpenCards: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
 ) {
     val container = LocalContainer.current
     val viewModel: LedgerViewModel = viewModel(factory = VmFactories.ledger(container))
@@ -125,6 +127,34 @@ fun DashboardScreen(
                 // El verde del manual en tema claro; en oscuro el bloque sigue en marino.
                 verde = true,
             )
+        }
+
+        if (state.pendingCount > 0) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "${state.pendingCount} por revisar",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Entraron sin lo necesario para clasificarlos. Ponles la " +
+                                "categoría en lote, sin abrir uno por uno.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        WenaButton(
+                            text = "Revisar en lote",
+                            onClick = onOpenReview,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
+                    }
+                }
+            }
         }
 
         item {

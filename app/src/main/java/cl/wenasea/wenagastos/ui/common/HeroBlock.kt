@@ -1,6 +1,12 @@
 package cl.wenasea.wenagastos.ui.common
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cl.wenasea.wenagastos.ui.theme.HeroAmount
 import cl.wenasea.wenagastos.ui.theme.Wena
+import kotlin.math.sin
 
 /**
  * Bloque protagonista: marino, cifra en VG5000 al trigo y borde superior rasgado, como las bandas
@@ -58,6 +65,16 @@ fun HeroBlock(
     // contraste, así que ahí va pleno.
     val opacidad = if (enVerde) 1f else 0.8f
     val rasgado = 7.dp
+    // Una vuelta cada 26 segundos: se mueve, pero hay que mirarlo para notarlo.
+    val vaiven = rememberInfiniteTransition(label = "rasgado")
+    val fase by vaiven.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 26_000, easing = LinearEasing),
+        ),
+        label = "fase",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -103,6 +120,7 @@ fun HeroBlock(
         TornTopEdge(
             color = paleta.fondo,
             height = rasgado,
+            progress = fase,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
@@ -142,10 +160,16 @@ private val PerfilRasgado = floatArrayOf(
 
 /**
  * Pinta el papel del fondo sobre la franja de arriba del bloque con un borde inferior irregular:
- * el bloque queda como una banda arrancada.
+ * el bloque queda como una banda arrancada. [progress] mueve el perfil como una onda lenta: las
+ * mismas crestas, desplazadas un poco, para que el borde respire sin llamar la atención.
  */
 @Composable
-fun TornTopEdge(color: Color, modifier: Modifier = Modifier, height: Dp = 10.dp) {
+fun TornTopEdge(
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 10.dp,
+    progress: Float = 0f,
+) {
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -153,18 +177,20 @@ fun TornTopEdge(color: Color, modifier: Modifier = Modifier, height: Dp = 10.dp)
     ) {
         val pasos = PerfilRasgado.size - 1
         val ancho = size.width / pasos
+        val vaiven = size.height * 0.4f
         val path = Path().apply {
             moveTo(0f, 0f)
             lineTo(size.width, 0f)
-            lineTo(size.width, size.height * PerfilRasgado[0])
+            lineTo(size.width, size.height * PerfilRasgado[0] + sin(progress) * vaiven)
             for (i in 0 until pasos) {
                 val x0 = size.width - ancho * i
-                val controlY = if (i % 2 == 0) size.height else 0f
+                val onda = sin(progress + i * 0.9f) * vaiven
+                val controlY = (if (i % 2 == 0) size.height else 0f) + onda
                 quadraticTo(
                     x1 = x0 - ancho / 2f,
                     y1 = controlY,
                     x2 = x0 - ancho,
-                    y2 = size.height * PerfilRasgado[i + 1],
+                    y2 = size.height * PerfilRasgado[i + 1] + onda,
                 )
             }
             close()

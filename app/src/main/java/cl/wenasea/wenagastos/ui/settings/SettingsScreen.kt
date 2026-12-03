@@ -78,28 +78,7 @@ fun SettingsScreen(
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(title = "Reglas por comercio")
-                    Text(
-                        text = "Los comercios que ya te aprendiste: la categoría que elegiste se " +
-                            "anota sola la próxima vez, incluso si la lista fija diría otra cosa.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    TextButton(onClick = onOpenRules) { Text("Ver reglas") }
-                }
-            }
-        }
-
-        item {
-            Text(
-                text = "Tus Datos Bancarios",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            GroupTitle(text = "Tus Datos Bancarios")
         }
 
         item {
@@ -153,6 +132,10 @@ fun SettingsScreen(
         }
 
         item {
+            GroupTitle(text = "Categorías")
+        }
+
+        item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(title = "Entrenar categorías")
@@ -167,6 +150,26 @@ fun SettingsScreen(
                     TextButton(onClick = onOpenTraining) { Text("Abrir entrenamiento") }
                 }
             }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionHeader(title = "Reglas por comercio")
+                    Text(
+                        text = "Los comercios que ya te aprendiste: la categoría que elegiste se " +
+                            "anota sola la próxima vez, incluso si la lista fija diría otra cosa.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    TextButton(onClick = onOpenRules) { Text("Ver reglas") }
+                }
+            }
+        }
+
+        item {
+            GroupTitle(text = "Aplicación")
         }
 
         item {
@@ -280,6 +283,17 @@ private fun AccountEntity.numbersLabel(): String {
         cards.isEmpty() -> "•••• $account"
         else -> "•••• $account + débito " + cards.joinToString(" · ") { "•••• $it" }
     }
+}
+
+/** Encabezado de cada grupo de Ajustes: datos bancarios, categorías y aplicación. */
+@Composable
+private fun GroupTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 /** Encabezado de cada grupo dentro de «Cuentas»: corriente/vista arriba, crédito abajo. */

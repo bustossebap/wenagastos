@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -215,27 +216,8 @@ fun TransactionEditorScreen(
             }
         }
 
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            WenaChip(
-                text = if (isTransfer) "Sale de mi cuenta" else "Gasto",
-                selected = direction == Direction.DEBIT,
-                onClick = { direction = Direction.DEBIT },
-            )
-            WenaChip(
-                text = if (isTransfer) "Entra a mi cuenta" else "Ingreso",
-                selected = direction == Direction.CREDIT,
-                onClick = { direction = Direction.CREDIT },
-            )
-        }
-
-        // El tipo de gasto va antes que la categoría: primero se dice qué clase de gasto es y
-        // después se elige entre las categorías de esa clase. En un ingreso no hay fijo ni
-        // variable, así que solo quedan «Ingreso» y «Traspaso».
         Text(
-            text = "Tipo",
+            text = "Movimiento",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -243,41 +225,61 @@ fun TransactionEditorScreen(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (direction == Direction.DEBIT) {
-                ExpenseType.entries.forEach { option ->
-                    WenaChip(
-                        text = option.label,
-                        selected = !isTransfer && spendType == option,
-                        onClick = {
-                            isTransfer = false
-                            chosenType = option
-                        },
-                    )
-                }
-            } else {
-                WenaChip(
-                    text = "Ingreso",
-                    selected = !isTransfer,
-                    onClick = { isTransfer = false },
-                )
-            }
+            WenaChip(
+                text = "Gasto",
+                selected = !isTransfer && direction == Direction.DEBIT,
+                onClick = {
+                    isTransfer = false
+                    direction = Direction.DEBIT
+                },
+            )
+            WenaChip(
+                text = "Ingreso",
+                selected = !isTransfer && direction == Direction.CREDIT,
+                onClick = {
+                    isTransfer = false
+                    direction = Direction.CREDIT
+                },
+            )
             WenaChip(
                 text = "Traspaso",
                 selected = isTransfer,
                 onClick = {
+                    // El traspaso no se clasifica: se suelta la categoría y el origen manda.
+                    if (!isTransfer) direction = Direction.DEBIT
                     isTransfer = true
-                    // Un traspaso no tiene categoría: si se marca, se suelta la que estuviera.
                     categoryId = -1L
                 },
             )
         }
+
+        // «Tipo» solo existe en un gasto: un ingreso se elige por su categoría y un traspaso no se
+        // clasifica. Con el sentido ya elegido arriba, el control no repite el botón.
+        if (!isTransfer && direction == Direction.DEBIT) {
+            Text(
+                text = "Tipo",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ExpenseType.entries.forEach { option ->
+                    WenaChip(
+                        text = option.label,
+                        selected = spendType == option,
+                        onClick = { chosenType = option },
+                    )
+                }
+            }
+        }
         Text(
-            text = if (isTransfer) {
-                "Mueve plata de una cuenta a otra: no suma en gastos ni en ingresos."
-            } else if (direction == Direction.DEBIT) {
-                "Abajo se ofrecen las categorías de este tipo, no todas."
-            } else {
-                "Un ingreso no se clasifica por tipo: se elige la categoría que corresponda."
+            text = when {
+                isTransfer -> "Mueve plata de una cuenta a otra: no suma en gastos ni en ingresos."
+                direction == Direction.DEBIT ->
+                    "Abajo se ofrecen las categorías de este tipo, no todas."
+                else -> "Un ingreso se elige por su categoría."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,21 +362,38 @@ fun TransactionEditorScreen(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        val dateMillis = if (occurredAt > 0L) occurredAt else Dates.todayMillis()
+        Surface(
+            onClick = { showDatePicker = true },
+            shape = RoundedCornerShape(5.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = "Fecha",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { showDatePicker = true }) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
                 Text(
-                    text = Dates.fullDateLabel(
-                        if (occurredAt > 0L) occurredAt else Dates.todayMillis(),
-                    ),
+                    text = Dates.dayLabel(dateMillis),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(
+                        text = "Fecha del movimiento",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = Dates.fullDateLabel(dateMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = "Cambiar",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

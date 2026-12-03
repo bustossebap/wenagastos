@@ -13,6 +13,7 @@ import cl.wenasea.wenagastos.ui.reports.ReportsViewModel
 import cl.wenasea.wenagastos.ui.settings.MerchantRulesViewModel
 import cl.wenasea.wenagastos.ui.settings.SettingsViewModel
 import cl.wenasea.wenagastos.ui.settings.TrainingViewModel
+import cl.wenasea.wenagastos.ui.review.ReviewViewModel
 import java.time.YearMonth
 
 /** Acceso al contenedor de dependencias desde Compose. */
@@ -78,6 +79,12 @@ object VmFactories {
     fun training(container: AppContainer) = viewModelFactory {
         initializer {
             TrainingViewModel(container.files, container.historyTraining, container.categories)
+        }
+    }
+
+    fun review(container: AppContainer) = viewModelFactory {
+        initializer {
+            ReviewViewModel(container.transactions, container.categories)
         }
     }
 
