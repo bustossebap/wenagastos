@@ -84,15 +84,19 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   (buscador, saldo/deuda por cuenta, chips de *Reportes*, «Proyección de fijos»); también
   9.5b, 9.3 y el pago de tarjeta del 9.6. El borrado con respaldo pasó al backlog manual
   de `docs/roadmap.md`. Detalle en cada punto de *Ahora*.
-- La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
-  **9,2 MB** contra ~18 MB del debug. `signingConfig` lee `keystore.properties`; como ese
-  archivo todavía no existe, el artefacto es `app-release-unsigned.apk`. El lint bajó a
-  **0 errores y 25 warnings** al cerrar `StaticFieldLeak`, `DataExtractionRules` y
-  `AppBundleLocaleChanges`. Falta crear el keystore, firmar y verificar en el A34.
-- **Release minificada probada en `emulator-5554`** (03-12-2026): `assembleRelease` firmado
-  con el keystore de debug arrancó en frío en 1,1 s, creó la base cifrada y mostró *Inicio*,
-  *Movimientos* y *Ajustes* sin `FATAL`; `libsqlcipher.so` cargó y la app reporta
-  `0.7.0` (8). La firma temporal se borró después: el artefacto vuelve a ser unsigned.
+- La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums),
+  **9,2 MB** contra ~18 MB del debug, y **firmada**: keystore propio en `~/.wenagastos/`
+  (alias `wenagastos`, `CN=Wenagastos`, SHA-256 `796cc634…70d7`). `keystore.properties`
+  vive fuera del repo y la contraseña solo está ahí: **si se pierde, no hay más
+  actualizaciones**. El lint quedó en **0 errores y 25 warnings**.
+- **Release minificada probada en `emulator-5554`** (03-12-2026): arrancó en frío en 1,1 s,
+  creó la base cifrada y mostró *Inicio*, *Movimientos* y *Ajustes* sin `FATAL`;
+  `libsqlcipher.so` cargó y la app reporta `0.7.0` (8).
+- **0.7.0 minificada corriendo en el A34** (03-12-2026): se instaló con `install -r` sobre
+  la versión debug —misma firma— y **conservó la base cifrada**; *Inicio* muestra el mes en
+  $710.177, Efectivo $303.549 y «Por revisar» 0, y *Movimientos* y *Ajustes* cargan sin
+  `FATAL`. El primer render muestra el estado vacío ~2 s mientras Room abre la base: es
+  previo a R8, no una regresión.
 - El `.xls` de Falabella 8777, **importado en el A34** (27-11-2026): *«Anoté 20
   movimientos…»*, cierre **$840.634** al 26-11; la cuenta pesa **$819.634** porque
   después entró un cargo de $21.000 del 27. El pago CMR se lee
