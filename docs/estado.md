@@ -89,6 +89,10 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   archivo todavía no existe, el artefacto es `app-release-unsigned.apk`. El lint bajó a
   **0 errores y 25 warnings** al cerrar `StaticFieldLeak`, `DataExtractionRules` y
   `AppBundleLocaleChanges`. Falta crear el keystore, firmar y verificar en el A34.
+- **Release minificada probada en `emulator-5554`** (03-12-2026): `assembleRelease` firmado
+  con el keystore de debug arrancó en frío en 1,1 s, creó la base cifrada y mostró *Inicio*,
+  *Movimientos* y *Ajustes* sin `FATAL`; `libsqlcipher.so` cargó y la app reporta
+  `0.7.0` (8). La firma temporal se borró después: el artefacto vuelve a ser unsigned.
 - El `.xls` de Falabella 8777, **importado en el A34** (27-11-2026): *«Anoté 20
   movimientos…»*, cierre **$840.634** al 26-11; la cuenta pesa **$819.634** porque
   después entró un cargo de $21.000 del 27. El pago CMR se lee

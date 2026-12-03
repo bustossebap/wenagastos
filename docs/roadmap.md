@@ -247,8 +247,9 @@ no aparece; tests JVM verdes y revisión manual en el A34 hecha.
 - **5.2:** captura por SMS, solo si se confirma que el banco manda SMS de movimientos
   (Banco Falabella no los manda).
 - **Release (en curso):** versión, locale split, `DataExtractionRules` y `StaticFieldLeak`
-  ya están hechos (`0.7.0` / `8`). Falta crear el keystore y `keystore.properties`,
-  firmar el APK/AAB y verificar la release en el A34.
+  ya están hechos (`0.7.0` / `8`), y la build minificada ya arrancó y leyó la base cifrada
+  en `emulator-5554` (03-12-2026). Falta crear el keystore y `keystore.properties`, firmar
+  el APK/AAB y verificar la release en el A34.
 - **ABI splits / tamaño del APK**, solo si se distribuye a más dispositivos.
 - **Auditoría opcional:** 3C tokenizer PDF, 4B dividir pantallas, E12 campos persistidos.
 - **`.kilo/`:** commitear o ignorar; no afecta el roadmap.
