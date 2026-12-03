@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +6,15 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+/**
+ * La firma no vive en el repo: se lee de `keystore.properties`, que está en `.gitignore`. Si el
+ * archivo no existe, `signingConfig` queda sin asignar y el release sale unsigned como antes.
+ */
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -15,9 +25,20 @@ android {
         applicationId = "cl.wenasea.wenagastos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -28,6 +49,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // `null` cuando no hay `keystore.properties`: el artefacto sale unsigned.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    bundle {
+        language {
+            // La app cambia el idioma en caliente (`AppLocale`): si Play parte el bundle por
+            // idioma, el cambio se queda sin recursos. Se entrega todo junto.
+            enableSplit = false
         }
     }
 

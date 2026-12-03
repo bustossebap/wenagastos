@@ -9,6 +9,7 @@ import cl.wenasea.wenagastos.capture.MovementNotifier
 import cl.wenasea.wenagastos.data.Seeder
 import cl.wenasea.wenagastos.data.local.BackupStamp
 import cl.wenasea.wenagastos.data.local.DbEncryption
+import cl.wenasea.wenagastos.data.local.StatementTemplates
 import cl.wenasea.wenagastos.data.local.DbKey
 import cl.wenasea.wenagastos.data.local.WenagastosDatabase
 import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
@@ -137,6 +138,9 @@ class AppContainer(application: Application) {
 
     /** Fecha del último respaldo, para el recordatorio del inicio. */
     val backupStamp by lazy { BackupStamp(application) }
+
+    /** Plantilla con la que se leyó la última cartola de cada banco. */
+    val statementTemplates by lazy { StatementTemplates(application) }
 
     /** Bloqueo al abrir: estado en memoria, valor inicial en `SharedPreferences`. */
     val appLock = AppLockState(application)

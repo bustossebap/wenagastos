@@ -63,7 +63,7 @@ object VmFactories {
                 container.statements,
                 container.files,
                 container.backupStamp,
-                container.app,
+                container.statementTemplates,
             )
         }
     }

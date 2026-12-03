@@ -1,11 +1,10 @@
 package cl.wenasea.wenagastos.ui.settings
 
-import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.wenasea.wenagastos.data.local.BackupStamp
-import cl.wenasea.wenagastos.data.local.Prefs
+import cl.wenasea.wenagastos.data.local.StatementTemplates
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.Institution
@@ -69,7 +68,7 @@ class SettingsViewModel(
     private val statements: StatementImportRepository,
     private val files: DocumentFiles,
     private val stamp: BackupStamp,
-    private val context: Context,
+    private val templates: StatementTemplates,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(SettingsUiState())
@@ -300,7 +299,7 @@ class SettingsViewModel(
         val file = files.statement(uri)
         val sheet = StatementImport.read(
             file.sheet,
-            Prefs.statementTemplateFor(context, account.institution),
+            templates.of(account.institution),
         )
             ?: throw StatementException(
                 "No reconocí el documento: no encontré la fila de títulos con la fecha y el " +
@@ -308,7 +307,7 @@ class SettingsViewModel(
                     "banco.",
             )
         // Acertó la lectura: el próximo documento de este banco se lee con la misma plantilla.
-        Prefs.rememberStatementTemplate(context, account.institution, sheet.template)
+        templates.remember(account.institution, sheet.template)
         val report = statements.import(account.id, sheet, files.name(uri), summary = file.summary)
         report.describe()
     }
