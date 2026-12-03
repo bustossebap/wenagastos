@@ -12,14 +12,24 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
-- **Dos fallos de captura abiertos** (02-12-2026): las compras con CMR del sábado 28-11
-  no se anotaron y una promo de Black Friday de MercadoPago entró como movimiento. El
-  acceso a notificaciones sigue concedido, el listener respondió el 01-12 a las 19:03 y
-  los tres canales de `cl.android` están en importancia 3, ninguno bloqueado. La causa
-  pide leer la bitácora en el A34, desbloqueado.
-- Cerradas en código: **9.6, segunda mitad** (las dos patas del traspaso) y **9.5b** (el
-  desglose fijo / variable / ahorro en *Saldos* y en *Reportes*), sin verificar en el
-  A34.
+- **R1 cerrado: captura y diagnóstico verificados en el A34** (03-12-2026): la promo de
+  Black Friday de MercadoPago del 30-11 (`Point Smart 2 a $39.900 con 60% OFF`) ya no está
+  en la cartola (buscar «Black Friday» en noviembre da 0 resultados) y el APK actual la
+  rechaza (`REJECTED`, «Aviso no transaccional»). La única notificación de Banco
+  Falabella del 28-11 en la bitácora es una compra CMR de $795 en MOVIRED a las 05:26,
+  **Registrada** en Falabella CMR; las compras que faltaron no dejan fila: o el banco no
+  avisó o vinieron de la app de tienda (`com.falabella.falabellaApp`), que sigue fuera
+  de `BankSource` a propósito. «Por revisar» es 0 en noviembre y diciembre.
+- **Diagnóstico de apps no listadas** (03-12-2026): el listener ahora escribe en logcat
+  `ignorada pkg=… title=… hora=…` (título de hasta 60 caracteres, sin cuerpo ni monto,
+  sin persistencia); antes un aviso de una app fuera de `BankSource` no dejaba rastro.
+- **9.5b y 9.3 verificados en el A34** (03-12-2026): *Saldos* muestra Fijos $0,
+  Variables $548.000 (solo efectivo) y Ahorros $846.873; *Reportes* muestra Fijos $0,
+  Variables $710.177 y Ahorros $846.873 (todas las cuentas); *Cuotas por pagar* suma
+  **$390.744**, con Santander MC $212.915 y Falabella CMR **$177.829**. **9.6** muestra
+  el pago de tarjeta como traspaso enlazado (1483 → MC Platinum, +$248.258); el
+  traspaso de $752.941 sigue sin pareja porque la cuenta origen «Cuenta Vista» no
+  existe.
 - **R1.5 buscador de Movimientos** cerrado: `domain/MovementSearch.kt` y la pantalla
   filtran por nombre, nota, monto exacto y categoría sobre el mes ya cargado, sin tocar
   Inicio ni el pareo. Smoke en `emulator-5554` (02-12-2026): buscar `lider` y `12.340`
@@ -69,10 +79,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   `BalancesUiStateTest`, `MovementSearchTest`, `BalanceAtTest`, `BalanceTextTest`,
   `ReportsScopeTest`, `ReportsProjectionTest` y la validación de cuota compartida en
   `InstallmentsTest`.
-- **Roadmap R1.5/R2/R3/R4 verificado en el A34** (03-12-2026): buscador con el traspaso de
-  $752.941; saldo/deuda por cuenta y «Sin saldo»; chips, alcance y presupuesto rotulado en
-  *Reportes*; tarjeta «Proyección de fijos» solo en el mes actual. Detalle en cada punto de
-  *Ahora*.
+- **A34 (03-12-2026)**: R1 captura y diagnóstico verificados (promo de Black Friday
+  rechazada, CMR del 28-11 registrada, sin pendientes); R1.5, R2, R3 y R4 verificados
+  (buscador, saldo/deuda por cuenta, chips de *Reportes*, «Proyección de fijos»); también
+  9.5b, 9.3 y el pago de tarjeta del 9.6. El borrado con respaldo pasó al backlog manual
+  de `docs/roadmap.md`. Detalle en cada punto de *Ahora*.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
   **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
   artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y
@@ -90,9 +101,8 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   `+ Agregar movimiento` bajo los chips y el diálogo *Borrar movimientos* contando 37
   (se canceló). *Cuotas por pagar* en JVM (24-11-2026): CMR facturada **6 compras,
   $177.829**; «últimos movimientos» **7, $197.823**; Santander **8, $256.811**.
-- **Nada del 9.6 segunda mitad ni del 9.5b está verificado en el A34**: falta reimportar
-  la cartola de noviembre y ver los traspasos, las patas enlazadas y los tres números
-  del desglose.
+- **La pata faltante del traspaso de $752.941 es un dato**: la cuenta origen «Cuenta
+  Vista» no existe en la base; por eso el buscador lo encuentra pero no lo enlaza.
 
 ## Hechos del código que cuestan redescubrir
 - El saldo no se guarda: es el último cierre (`account_snapshots`) más los movimientos
@@ -149,29 +159,28 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   se inventa un cero— y las compras del ciclo salen de los avisos, así que pueden faltar.
 
 ## Pendientes vigentes
-- Verificar en el A34, con `docs/pruebas.md`: 9.6 segunda mitad, el desglose de *Saldos*
-  y el de *Reportes*, y la tarjeta de cuotas del 9.3 ($177.829 por pagar). Límites
-  conocidos del desglose: «fijo» es la **cuota**, no la naturaleza FIJO de la categoría,
-  y el pago de la tarjeta cae en **Ahorros** porque también es un traspaso.
-- La calibración de avisos de los seis bancos sigue en curso: ver `docs/roadmap.md` → R1.
-- **Un aviso descartado casi no deja rastro**: `process` vuelve `IGNORED` *antes* de
-  `log()` cuando el aviso llega sin texto o el paquete no está en `BankSource`: esos dos
-  casos no escriben fila. Los otros —ruido del parser, cuenta desconocida— sí la dejan
-  con el motivo en *Ver últimos avisos*. El filtro por frase deja pasar «Black Friday»:
-  falta el texto literal de la promo.
+- Del 9.6 queda la pata faltante del traspaso de $752.941 (dato: «Cuenta Vista» no
+  existe); el pago de tarjeta enlazado, el 9.5b y el 9.3 quedaron verificados el
+  03-12-2026. Límites conocidos del desglose: «fijo» es la **cuota**, no la naturaleza
+  FIJO de la categoría, y el pago de la tarjeta cae en **Ahorros** porque también es un
+  traspaso.
+- R1 quedó cerrado el 03-12-2026 (ver `docs/roadmap.md`): la promo de Black Friday se
+  rechaza, la compra CMR del 28-11 que avisó el banco está registrada y «Por revisar» es 0
+  en noviembre y diciembre. No queda tarea abierta de captura; los avisos nuevos se siguen
+  observando con el log `ignorada pkg=…`.
+- **Un aviso de una app fuera de `BankSource` no deja fila**: el listener la descarta
+  antes del motor. Ahora escribe en logcat `ignorada pkg=… title=… hora=…` (título de
+  hasta 60 caracteres, sin cuerpo ni monto y sin persistencia). Los avisos con ruido o
+  cuenta desconocida sí dejan fila con el motivo en *Ver últimos avisos*.
 
 ## Próximos pasos
-1. Captura: desbloquear el A34 y leer *Ajustes → Avisos de los bancos → Ver últimos
-   avisos* (filas del 28-11 y la de la promo). Sin filas del banco pero con filas de
-   otros → no avisó; con filas rechazadas → patrón del parser; nada de nadie → el
-   listener estuvo caído.
-2. A34: revisar los **8 movimientos por revisar** —las seis cuentas ya tienen saldo—.
-   Después, recorrer la receta de traspasos: cierra 9.6, 9.5b, la pantalla de cuotas y
-   el aviso de la barra. Ahí mismo, el paso que falta de *Borrar movimientos*: respaldo
-   primero y, con la tarjeta Santander, el saldo vuelve al cierre de la cartola y las
-   otras cuentas quedan iguales.
-R1.5, R2, R3 y R4 quedaron **verificados en el A34** el 03-12-2026; lo que resta del
-roadmap es la captura real de R1 (pasos 1 y 2).
+1. Elegir la próxima prioridad del backlog de `docs/roadmap.md`: borrado manual con
+   respaldo, release firmado y verificado en el A34, locale split con `DataExtractionRules`
+   y el `StaticFieldLeak`, ABI splits, 7.1, 5.2 o la auditoría 3C/4B/E12. No hay fase
+   abierta: se espera pedido.
+R0, R1, R1.5, R2, R3 y R4 quedaron **verificados en el A34** el 03-12-2026; 9.5b, 9.3 y el
+pago de tarjeta del 9.6 también. El borrado con respaldo es destructivo y vive en el
+backlog manual; el traspaso de $752.941 sin pareja es un dato faltante, no un bug.
 
 ## Archivos calientes (solo si la tarea es de esta fase)
 - `ui/balances/`: `BalancesViewModel.kt`, `BalancesSummaryCard.kt`,

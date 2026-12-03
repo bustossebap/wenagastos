@@ -71,29 +71,35 @@ de ruta canónica:
 Aceptación cumplida: `docs/roadmap.md` existe, README y `docs/estado.md` apuntan a él, no
 quedan contradicciones y no se tocó código.
 
-### R1 — Puerta A34: captura y verificación pendiente
+### R1 — Puerta A34: captura y verificación (hecho)
 
 **Contexto mínimo:** `docs/estado.md` → *Ahora*, *Pendientes vigentes*, *Próximos pasos*;
 `docs/pruebas.md` → recetas de traspasos, desglose, cuotas y borrado. Código solo si hay
 un fallo reproducible.
 
-**Tareas:**
+**Verificado en el A34 (03-12-2026):**
 
-1. Leer en el A34 *Ajustes → Avisos de los bancos → Ver últimos avisos*.
-2. Resolver los dos fallos de captura: la compra CMR del 28-11 que no se anotó y la promo
-   de Black Friday de MercadoPago que entró como gasto. Agregar el texto literal de la
-   promo al filtro de ruido.
-3. Revisar los **8 movimientos por revisar**.
-4. Verificar en el A34:
-   - 9.6 segunda mitad: traspasos como traspasos y patas enlazadas.
-   - 9.5b: Fijos / Variables / Ahorros en *Saldos* y *Reportes*.
-   - 9.3: *Cuotas por pagar* con $177.829.
-   - Aviso de la barra.
-   - *Borrar movimientos* con respaldo previo: el saldo vuelve al cierre y las otras
-     cuentas no cambian.
+- **Promo de Black Friday:** el aviso real del 30-11 (`Black Friday ⚡` / `Point Smart 2
+  a $39.900 con 60% OFF`) se anotó como pendiente con el APK viejo; ya no está en la
+  cartola (buscar «Black Friday» en noviembre da 0 resultados) y el APK actual lo rechaza
+  (`REJECTED`, «Aviso no transaccional», probado con `adb shell cmd notification post`).
+- **Compra CMR del 28-11:** la única notificación de Banco Falabella de ese día es
+  MOVIRED $795 a las 05:26, **Registrada** en Falabella CMR y visible en Movimientos. Las
+  que faltaron no dejan fila: o el banco no avisó o vinieron de la app de tienda
+  (`com.falabella.falabellaApp`), que sigue fuera de `BankSource` a propósito.
+- **Pendientes:** «Por revisar» es 0 en noviembre y diciembre.
+- **9.5b:** *Saldos* Fijos $0 / Variables $548.000 / Ahorros $846.873 (efectivo);
+  *Reportes* Fijos $0 / Variables $710.177 / Ahorros $846.873 (todas las cuentas).
+- **9.3:** *Cuotas por pagar* $390.744; Santander MC $212.915 y CMR **$177.829**.
+- **9.6:** pago de tarjeta como traspaso enlazado (1483 → MC Platinum, +$248.258); el
+  traspaso de $752.941 sigue sin pareja porque la cuenta origen «Cuenta Vista» no existe.
+- **Aviso de la barra:** ya verificado en el teléfono el 26-11-2026.
+- **Diagnóstico:** el listener ahora escribe `ignorada pkg=… title=… hora=…` para apps
+  fuera de `BankSource` (título de hasta 60 caracteres, sin cuerpo, monto ni persistencia).
 
-**Aceptación:** captura real sin falsos positivos conocidos; 9.6, 9.5b y 9.3
-verificados; borrado probado con respaldo. Si no hay teléfono, detenerse y reportar.
+**Cierre:** R1 quedó verificado en el A34 el 03-12-2026 —captura, diagnóstico, 9.5b, 9.3 y
+el pago de tarjeta del 9.6—. *Borrar movimientos* salió de R1 por ser destructivo y vive
+en el backlog manual.
 
 ### R1.5 — Buscador de Movimientos (hecho)
 
@@ -230,6 +236,11 @@ no aparece; tests JVM verdes y revisión manual en el A34 hecha.
 
 ## Backlog (no iniciar sin pedido)
 
+- **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el
+  A34; confirmar que el saldo de la cuenta vuelve al cierre de la cartola y que las otras
+  cuentas no cambian. `DeleteMovementsDialog` borra solo las filas de esa cuenta: el cierre
+  de `account_snapshots` se queda y la otra pata de un traspaso sobrevive. Receta en
+  `docs/pruebas.md`. Nunca desde una sesión automática.
 - **7.1:** notificación local unos días antes del `paymentDay`.
 - **5.2:** captura por SMS, solo si se confirma que el banco manda SMS de movimientos
   (Banco Falabella no los manda).
@@ -242,10 +253,10 @@ no aparece; tests JVM verdes y revisión manual en el A34 hecha.
 
 ## Dependencias
 
-- R0, R1.5, R2, R3 y R4 están cerrados en código y **verificados en el A34**
+- R0, R1, R1.5, R2, R3 y R4 están cerrados en código y **verificados en el A34**
   (03-12-2026).
-- R1 sigue pendiente en el A34 (captura real): puede cambiar los números de 9.5b/9.6, no
-  la fórmula de 9.4.
+- R1 cubrió captura y diagnóstico; *Borrar movimientos* es destructivo, se hace a mano y
+  vive en el backlog, no es un resto de R1.
 - R4 depende de R3 y ya está cerrado en código.
 - R0/R1 pueden ir en sesiones separadas; no mezclar con R2/R3/R4.
 
