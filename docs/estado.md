@@ -1,6 +1,6 @@
 # Estado — Wenagastos
 
-actualizado: 2026-12-02 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
+actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
 `versionName 0.6.1` / `versionCode 7` en `app/build.gradle.kts`: **no se han bumpeado a
 propósito**; la decisión y la firma se toman antes del release.
 
@@ -35,17 +35,23 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 - La importación vive en la tarjeta **Documentos de cuenta**
   (`ui/settings/StatementsCard.kt`), arriba de *Datos*, con el nombre que el banco le da
   a cada archivo y una pista por tipo de cuenta.
-- El primer paso tras la puerta del A34 es **9.4**, el saldo corrido del mes. No hay
-  código: el flujo de *Movimientos* no observa `account_snapshots`
-  (`ui/ledger/LedgerViewModel.kt`) y falta decidir qué es «saldo» en una tarjeta de
-  crédito y qué pasa con «Todas».
+- **R2 / 9.4 saldo corrido del mes** cerrado en código: `Balances.balanceAt` toma el
+  último corte anterior al límite y suma lo confirmado; el encabezado de *Movimientos*
+  muestra saldo/deuda con una cuenta elegida y «Sin saldo» si no hay corte. «Todas» y los
+  meses futuros no muestran línea; el buscador no lo altera. Smoke en `emulator-5554`
+  (03-12-2026): *Saldo $840.634*, *Sin saldo* en octubre y en la tarjeta sin corte, *Deuda
+  $250.000* tras escribir la deuda de la MC Platinum. Falta verlo en el A34.
+- **R3 / 9.7 reportes por cuenta** cerrado en código: chips de cuenta bajo el mes (mismo
+  `AccountChip` que Movimientos) que recortan hero, categorías, tendencia de 6 meses,
+  desglose y cuotas con `Ledger.scope`; el presupuesto sigue siendo global y se rotula
+  «Presupuesto global · gasto de {cuenta}». “Todas” no cambia. Falta verlo en el A34.
 
 ## Último verificado
-- Suite completa (02-12-2026): **397 pruebas en la JVM, 0 fallas, 0 errores**
-  (`:app:testDebugUnitTest` con JDK 21, 40 clases). Sin `JAVA_HOME` al JDK 21 la corrida
+- Suite completa (03-12-2026): **414 pruebas en la JVM, 0 fallas, 0 errores**
+  (`:app:testDebugUnitTest` con JDK 21). Sin `JAVA_HOME` al JDK 21 la corrida
   ni configura: el `java` del sistema es 8. Incluye `XlsTest`, `SpendingTest`,
-  `BalancesUiStateTest`, `MovementSearchTest` y la validación de cuota compartida en
-  `InstallmentsTest`.
+  `BalancesUiStateTest`, `MovementSearchTest`, `BalanceAtTest`, `BalanceTextTest`,
+  `ReportsScopeTest` y la validación de cuota compartida en `InstallmentsTest`.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
   **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
   artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y
@@ -71,6 +77,10 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 - El saldo no se guarda: es el último cierre (`account_snapshots`) más los movimientos
   confirmados posteriores. Un traspaso mueve el saldo de las dos cuentas pero no el
   patrimonio y no lleva categoría; la deuda de una tarjeta no resta del patrimonio.
+- En *Movimientos* (9.4) el saldo se corta al **cierre del mes visible**: el mes en curso
+  corta a ahora, uno pasado a su cierre y uno futuro no tiene saldo. Gana el último corte
+  con `asOf < corte` —nunca uno posterior—; sin corte anterior, «Sin saldo». Pendientes e
+  ignorados no lo mueven; el traspaso sí. «Todas» y el buscador no lo alteran.
 - El aviso del trabajo de archivo sale en la tarjeta que lo provocó
   (`SettingsUiState.noticeFromDocuments`): importar y deshacer avisan en *Documentos de
   cuenta*; exportar y restaurar, en *Datos*.
@@ -139,9 +149,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
    el aviso de la barra. Ahí mismo, el paso que falta de *Borrar movimientos*: respaldo
    primero y, con la tarjeta Santander, el saldo vuelve al cierre de la cartola y las
    otras cuentas quedan iguales.
-3. 9.4 saldo corrido del mes: decidir alcance (solo por cuenta, tarjeta = deuda,
-   «Todas» sin saldo) antes de escribir código.
-4. Después: 9.7 reportes por cuenta y 9.8 gastos fijos recurrentes con proyección.
+3. R2 está cerrado en código: verificar en el A34 el saldo por cuenta, la tarjeta como
+   deuda y «Sin saldo» cuando no hay corte anterior (receta en `docs/pruebas.md`).
+4. R3 está cerrado en código: verificar en el A34 los chips de cuenta de *Reportes* y que
+   «Todas» siga igual (receta en `docs/pruebas.md`).
+5. Después: 9.8 gastos fijos recurrentes con proyección (R4).
 
 ## Archivos calientes (solo si la tarea es de esta fase)
 - `ui/balances/`: `BalancesViewModel.kt`, `BalancesSummaryCard.kt`,

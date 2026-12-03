@@ -11,7 +11,8 @@ que leer documentos completos ni la auditoría histórica.
 
 - Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
   `origin/main`.
-- Suite JVM: **378 pruebas, 0 fallas**. Lint: **0 errores, 28 warnings**.
+- Suite JVM: **414 pruebas, 0 fallas** (cierre de R3). Lint: **0 errores, 28 warnings**
+  (de la auditoría; no se repitió después).
 - Release minificado (R8 + `shrinkResources`, 9,1 MB) pero **unsigned**: todavía no se
   firma ni se instala tal cual.
 - Smoke visual aprobado en el emulador `wena36`, con importación `.xls` real y temas
@@ -113,39 +114,75 @@ el vacío filtrado ofrece «Limpiar filtros». `MovementSearchTest` cubre texto,
 orden. Smoke verificado en `emulator-5554` con texto, monto exacto, «Sin categoría», el vacío y el
 cambio de mes; falta solo repetir con el traspaso de $752.941 en la base del A34.
 
-### R2 — 9.4: saldo corrido del mes
+### R2 — 9.4: saldo corrido del mes (hecho)
 
 **Contexto mínimo:** `docs/estado.md` (9.4), `ui/ledger/LedgerViewModel.kt`,
 `ui/movements/MovementsScreen.kt`, `domain/Ledger.kt`, `domain/Balances.kt`,
 `data/local/dao/AccountSnapshotDao.kt`, `data/local/dao/TransactionDao.kt`,
 `docs/pruebas.md`.
 
-**Decisiones antes de código:**
+**Decisiones (cerradas):**
 
 - Solo se muestra saldo **por cuenta**; “Todas” no tiene saldo.
-- En tarjeta de crédito, el “saldo” es **deuda** (signo y texto propios).
-- El saldo es `snapshot + movimientos confirmados posteriores`, recortado al mes visible.
-- Sin snapshot, no inventar cero: mostrar “Sin saldo”.
+- Corte: **ahora** en el mes en curso, **cierre completo** en un mes pasado y **sin saldo**
+  en un mes futuro (`Balances.balanceCutoff`).
+- Gana el último corte con `asOf < corte`, no el más nuevo global. Si no hay corte anterior,
+  “Sin saldo” —nunca cero.
+- Solo movimientos **confirmados**; pendientes e ignorados no mueven el saldo. Los traspasos
+  **sí** mueven la cuenta (dejan de ser gasto, pero son plata que salió).
+- En tarjeta de crédito el signo decide el texto: negativo = **Deuda**, positivo = **Saldo a
+  favor**. En efectivo, “Saldo”.
+- El buscador y el filtro de categoría de R1.5 **no** alteran el saldo: es de la cuenta y
+  del mes, no del resultado filtrado.
 
-**Alcance:** el flujo de Movimientos debe observar `account_snapshots`; el cálculo va en
-`domain`, no en el composable. No duplicar reglas de `domain/Spending.kt`.
+**Alcance:** `Balances.balanceAt`/`balanceCutoff` puros en `domain`; `LedgerViewModel`
+observa `account_snapshots` y `observeSinceSnapshotCutoffs()` **solo con una cuenta
+elegida**, así Inicio y “Todas” no pagan esas consultas; `MovementsScreen` dibuja la línea
+bajo el subtítulo. No duplica reglas de `domain/Spending.kt` ni toca el pareo de traspasos.
+
+**Verificado:** `BalanceAtTest` (cortes, varios snapshots, pendientes/ignorados, traspaso,
+tarjeta, cortes de mes) y `BalanceTextTest` (Deuda / Saldo a favor / Sin saldo); suite JVM
+**408 pruebas, 0 fallas**. Smoke en `emulator-5554` (03-12-2026): *Saldo $840.634* en la
+cuenta de efectivo en diciembre, *Sin saldo* en octubre (sin corte anterior) y en la
+tarjeta sin corte, *Deuda $250.000* tras escribir la deuda de la MC Platinum, sin línea en
+«Todas» ni en enero 2027, y el buscador no cambia el saldo. Receta manual en
+`docs/pruebas.md` → *Probar el saldo corrido del mes*; **falta verlo en el A34**.
 
 **Aceptación:** con una cuenta seleccionada, el encabezado muestra el saldo corrido del
 mes; cambiar mes o movimiento lo actualiza; “Todas” no muestra saldo; la tarjeta muestra
-deuda; sin snapshot muestra “Sin saldo”. Tests de dominio y ViewModel; receta manual en
-el A34.
+deuda; sin snapshot muestra “Sin saldo”. Tests de dominio verdes; verificación manual
+pendiente en el A34.
 
-### R3 — 9.7: reportes por cuenta
+### R3 — 9.7: reportes por cuenta (hecho)
 
 **Contexto mínimo:** `docs/estado.md` (9.7), `ui/reports/ReportsViewModel.kt`,
 `ui/reports/ReportsScreen.kt`, `domain/Reports.kt`, `domain/Spending.kt`,
-`domain/Balances.kt`. Depende de 9.5b verificado.
+`domain/Ledger.kt`.
 
-**Alcance:** reutilizar el desglose de 9.5b con un parámetro de cuenta; no duplicar reglas
-ni crear un motor nuevo. UI: filtro por cuenta en Reportes, conservando “Todas”.
+**Decisiones (cerradas):**
 
-**Aceptación:** los totales por cuenta coinciden con Movimientos/Saldos para el mismo
-alcance; “Todas” conserva el comportamiento actual; tests de dominio y captura manual.
+- Chips de cuenta con logo bajo el selector de mes, igual que Movimientos; “Todas” por
+  defecto. Solo cuentas activas; las archivadas siguen sumando en “Todas”.
+- El filtro recorta **todo** el reporte: hero, promedio, categorías y su detalle, tendencia
+  de 6 meses, desglose y cuotas. Se aplica con `Ledger.scope` sobre las listas ya cargadas,
+  sin consultas nuevas.
+- Presupuestos: el tope es **global** (`Reports.totalBudget(allCategories)`); el gasto se
+  calcula con las categorías de la cuenta y se rotula «Presupuesto global · gasto de
+  {cuenta}». No se escala el tope.
+- “Todas” conserva el comportamiento anterior sin cambios.
+
+**Alcance:** `ReportsViewModel` con `accountId`/`selectAccount` y `reportsState` puro
+(`buildReportsState`) testeable; `ui/common/AccountChip.kt` extraído de Movimientos;
+`ReportsScreen` con chips, subtítulo y nota de presupuesto. Sin cambios de esquema ni DAO.
+
+**Verificado:** `ReportsScopeTest` (Todas igual que hoy, gastos/ingresos/desglose/categorías
+por cuenta, tarjeta, tendencia, cuotas, cuenta vacía y mes elegido); suite JVM **414
+pruebas, 0 fallas**. Receta manual en `docs/pruebas.md` → *Probar Reportes por cuenta*;
+**falta verlo en el A34**.
+
+**Aceptación:** al elegir una cuenta todos los números de Reportes corresponden solo a esa
+cuenta; “Todas” no cambia; Presupuestos dice que el tope es global; la cuenta elegida
+sobrevive al cambio de mes; tests JVM verdes.
 
 ### R4 — 9.8: gastos fijos recurrentes y proyección
 
@@ -173,12 +210,11 @@ históricos; tests de cálculo.
 
 ## Dependencias
 
-- R0 está cerrado; no depende de código.
-- R1 es puerta manual antes de R2: puede revelar diferencias en 9.5b/9.6 que cambian los
-  números de 9.4.
-- R1.5 es independiente de R1: no usa teléfono ni captura, y puede ir antes de R2.
-- R2 necesita decisiones de alcance; R3 depende de 9.5b verificado; R4 depende de R3.
-- R0/R1 pueden ir en sesiones separadas; no mezclar con R2.
+- R0, R1.5, R2 y R3 están cerrados en código; R2 y R3 solo esperan verificación en el A34.
+- R1 sigue pendiente en el A34 (captura real): puede cambiar los números de 9.5b/9.6, no
+  la fórmula de 9.4.
+- R4 depende de R3.
+- R0/R1 pueden ir en sesiones separadas; no mezclar con R2/R3.
 
 ## Cómo empezar una sesión
 

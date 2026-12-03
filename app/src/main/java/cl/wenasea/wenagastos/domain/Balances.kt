@@ -6,6 +6,7 @@ import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.Institution
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
+import java.time.YearMonth
 
 /**
  * Saldo de una cuenta: el último corte que se conoce **más** lo confirmado después de ese corte.
@@ -80,6 +81,47 @@ object Balances {
             delta = after.sumOf(::signed),
             movements = after.size,
         )
+    }
+
+    /**
+     * El corte que corresponde a [month] (9.4). El mes en curso se corta **ahora**, porque el mes
+     * todavía no terminó; un mes pasado se corta al cierre completo; un mes futuro no tiene saldo.
+     * Es una función pura para que la pantalla no compare meses a mano.
+     */
+    fun balanceCutoff(month: YearMonth, today: YearMonth, now: Long): Long? = when {
+        month > today -> null
+        month == today -> now
+        else -> Dates.monthEndExclusive(month)
+    }
+
+    /**
+     * El saldo corrido de una cuenta al instante [beforeExclusive] (9.4): el último corte anterior
+     * a ese instante más los movimientos confirmados posteriores al corte y anteriores al límite.
+     *
+     * No usa el corte más nuevo de la cuenta si cayó después del límite: un mes pasado no puede
+     * tomar prestado un saldo del futuro. Si no hay ningún corte anterior, devuelve `null` —no
+     * cero— porque el saldo no se sabe. Los pendientes e ignorados no mueven nada; el traspaso sí,
+     * porque acá se mira la plata de una cuenta y no el gasto del mes.
+     */
+    fun balanceAt(
+        accountId: Long,
+        snapshots: List<AccountSnapshotEntity>,
+        transactions: List<TransactionEntity>,
+        beforeExclusive: Long,
+    ): Long? {
+        val snapshot = snapshots
+            .filter { it.accountId == accountId && it.asOf < beforeExclusive }
+            .maxWithOrNull(compareBy({ it.asOf }, { it.id }))
+            ?: return null
+        val delta = transactions
+            .filter {
+                it.accountId == accountId &&
+                    it.status == TransactionStatus.CONFIRMED &&
+                    it.occurredAt > snapshot.asOf &&
+                    it.occurredAt < beforeExclusive
+            }
+            .sumOf(::signed)
+        return snapshot.balance + delta
     }
 
     /** Una fila por cuenta activa, en el orden en que se crearon. Una archivada ya no suma. */

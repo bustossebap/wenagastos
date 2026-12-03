@@ -1,6 +1,5 @@
 package cl.wenasea.wenagastos.ui.movements
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,21 +32,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.wenasea.wenagastos.data.local.entity.AccountEntity
+import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.domain.CategoryFilter
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Money
 import cl.wenasea.wenagastos.domain.MovementSearch
 import cl.wenasea.wenagastos.domain.Reports
+import cl.wenasea.wenagastos.ui.common.AccountChip
 import cl.wenasea.wenagastos.ui.common.AddMovementButton
-import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.EmptyState
 import cl.wenasea.wenagastos.ui.common.LedgerRule
 import cl.wenasea.wenagastos.ui.common.LocalContainer
@@ -128,6 +126,15 @@ fun MovementsScreen(
         filteredIncome > 0 -> "Ingresos ${Money.format(filteredIncome)}"
         else -> ""
     }
+    // 9.4: el saldo es de la cuenta elegida y del mes, no del resultado del buscador.
+    val balanceLabel = if (state.balanceVisible) {
+        val isCredit = state.accountId
+            ?.let { state.accounts[it]?.kind == AccountKind.CREDIT }
+            ?: false
+        balanceText(state.balance, isCredit)
+    } else {
+        null
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -146,6 +153,14 @@ fun MovementsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (balanceLabel != null) {
+                    Text(
+                        text = balanceLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         }
 
@@ -337,61 +352,6 @@ fun MovementsScreen(
     }
 }
 
-/**
- * Un chip del filtro: la cuenta con su logo, o *Todas* sin logo. Se dibuja acá y no con
- * `WenaChip` porque este lleva el logo del banco al canto y el otro es solo texto; el resto del
- * estilo —radio de 5 dp, borde de 1 dp, `primary` cuando está elegido— es el mismo.
- */
-@Composable
-private fun AccountChip(
-    label: String,
-    account: AccountEntity?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(5.dp)
-    Row(
-        modifier = Modifier
-            .defaultMinSize(minHeight = 36.dp)
-            .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-            )
-            .border(
-                width = 1.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                },
-                shape = shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (account != null) {
-            BankLogo(
-                institution = account.institution,
-                colorHex = account.colorHex,
-                size = 18,
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 private const val CATEGORY_ALL_KEY = "all"
 private const val CATEGORY_UNCATEGORIZED_KEY = "uncategorized"
 private const val CATEGORY_ID_PREFIX = "id:"
@@ -459,5 +419,17 @@ private fun CategoryDropdown(
             }
         }
     }
+}
+
+/**
+ * La línea de saldo del encabezado (9.4). En una cuenta de efectivo es lo que hay; en una tarjeta
+ * el signo decide el texto: negativo es deuda y positivo, saldo a favor. Sin corte anterior, el
+ * saldo no se sabe y no se inventa un cero.
+ */
+internal fun balanceText(balance: Long?, credit: Boolean): String = when {
+    balance == null -> "Sin saldo"
+    credit && balance < 0 -> "Deuda ${Money.format(-balance)}"
+    credit && balance > 0 -> "Saldo a favor ${Money.format(balance)}"
+    else -> "Saldo ${Money.format(balance)}"
 }
 

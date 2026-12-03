@@ -13,6 +13,7 @@ import cl.wenasea.wenagastos.domain.CategoryFields
 import cl.wenasea.wenagastos.domain.CategoryTotal
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Installments
+import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.MonthPoint
 import cl.wenasea.wenagastos.domain.Reports
 import java.time.YearMonth
@@ -28,6 +29,8 @@ import kotlinx.coroutines.launch
 
 data class ReportsUiState(
     val month: YearMonth = Dates.currentMonth(),
+    /** Cuenta por la que se está mirando el reporte; `null` es «todas». */
+    val accountId: Long? = null,
     /** Los últimos meses para el gráfico de barras, del más viejo al elegido. */
     val points: List<MonthPoint> = emptyList(),
     /** Categorías de gasto del mes, de mayor a menor. */
@@ -52,7 +55,19 @@ data class ReportsUiState(
     val installments: List<Installments.Plan> = emptyList(),
 ) {
     val balance: Long get() = income - expenses
+
+    /** El nombre de la cuenta filtrada, para los títulos; `null` cuando se ven todas. */
+    val accountName: String? get() = accountId?.let { id -> accounts[id]?.name }
 }
+
+/** Los datos de la base que alimentan un reporte, antes de recortarlos por cuenta o mes. */
+private data class ReportsInputs(
+    val monthTransactions: List<TransactionEntity>,
+    val windowTransactions: List<TransactionEntity>,
+    val allCategories: List<CategoryEntity>,
+    val allAccounts: List<AccountEntity>,
+    val installmentTransactions: List<TransactionEntity>,
+)
 
 class ReportsViewModel(
     private val transactions: TransactionRepository,
@@ -61,6 +76,13 @@ class ReportsViewModel(
 ) : ViewModel() {
 
     private val month = MutableStateFlow(Dates.currentMonth())
+
+    /**
+     * El filtro por cuenta no vuelve a consultar la base: el mes y la ventana ya llegaron enteros
+     * y se recortan con `Ledger.scope`, igual que en Movimientos. Así «Todas», la tendencia y las
+     * cuotas no pueden decir cosas distintas.
+     */
+    private val accountId = MutableStateFlow<Long?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<ReportsUiState> = month
@@ -81,14 +103,23 @@ class ReportsViewModel(
                 // mirando un mes en que no se cobró.
                 transactions.observeInstallments(),
             ) { monthTransactions, windowTransactions, allCategories, allAccounts, installments ->
-                buildState(
-                    yearMonth = yearMonth,
-                    months = months,
+                ReportsInputs(
                     monthTransactions = monthTransactions,
                     windowTransactions = windowTransactions,
                     allCategories = allCategories,
                     allAccounts = allAccounts,
                     installmentTransactions = installments,
+                )
+            }.combine(accountId) { inputs, account ->
+                buildReportsState(
+                    yearMonth = yearMonth,
+                    months = months,
+                    accountId = account,
+                    monthTransactions = inputs.monthTransactions,
+                    windowTransactions = inputs.windowTransactions,
+                    allCategories = inputs.allCategories,
+                    allAccounts = inputs.allAccounts,
+                    installmentTransactions = inputs.installmentTransactions,
                 )
             }
         }
@@ -104,6 +135,11 @@ class ReportsViewModel(
 
     fun selectMonth(yearMonth: YearMonth) {
         month.value = yearMonth
+    }
+
+    /** «Todas» pasa `null`; tocar una cuenta la filtra. */
+    fun selectAccount(id: Long?) {
+        accountId.value = id
     }
 
     /** Presupuesto mensual de una categoría; `null` lo quita. */
@@ -161,35 +197,6 @@ class ReportsViewModel(
         return (max ?: 0) + 5
     }
 
-    private fun buildState(
-        yearMonth: YearMonth,
-        months: List<YearMonth>,
-        monthTransactions: List<TransactionEntity>,
-        windowTransactions: List<TransactionEntity>,
-        allCategories: List<CategoryEntity>,
-        allAccounts: List<AccountEntity>,
-        installmentTransactions: List<TransactionEntity>,
-    ): ReportsUiState {
-        val totals = Reports.byCategory(monthTransactions, allCategories)
-        return ReportsUiState(
-            month = yearMonth,
-            points = Reports.series(windowTransactions, months),
-            categories = totals,
-            transactions = monthTransactions,
-            accounts = allAccounts.associateBy { it.id },
-            categoriesById = allCategories.associateBy { it.id },
-            expenses = Reports.expenses(monthTransactions),
-            income = Reports.income(monthTransactions),
-            dailyAverage = Reports.dailyAverage(monthTransactions, yearMonth),
-            fixedExpenses = Reports.fixedExpenses(monthTransactions),
-            variableExpenses = Reports.variableExpenses(monthTransactions),
-            savings = Reports.savings(monthTransactions),
-            budgetTotal = Reports.totalBudget(allCategories),
-            budgetSpent = totals.filter { it.budget != null }.sumOf { it.spent },
-            installments = Installments.plans(installmentTransactions),
-        )
-    }
-
     /** Los 6 meses que terminan en [yearMonth], del más viejo al más nuevo. */
     private fun window(yearMonth: YearMonth): List<YearMonth> =
         (WINDOW_MONTHS - 1 downTo 0).map { yearMonth.minusMonths(it.toLong()) }
@@ -198,4 +205,46 @@ class ReportsViewModel(
         /** Cuántos meses muestra el gráfico de barras. */
         const val WINDOW_MONTHS = 6
     }
+}
+
+/**
+ * Arma el estado de Reportes recortando el mes, la ventana de 6 meses y las cuotas a [accountId].
+ *
+ * Es una función pura y `internal` para poder probar el alcance por cuenta sin flujos ni base: con
+ * `accountId = null` tiene que dar exactamente lo mismo que antes de R3.
+ */
+internal fun buildReportsState(
+    yearMonth: YearMonth,
+    months: List<YearMonth>,
+    accountId: Long?,
+    monthTransactions: List<TransactionEntity>,
+    windowTransactions: List<TransactionEntity>,
+    allCategories: List<CategoryEntity>,
+    allAccounts: List<AccountEntity>,
+    installmentTransactions: List<TransactionEntity>,
+): ReportsUiState {
+    val scopedMonth = Ledger.scope(monthTransactions, accountId)
+    val scopedWindow = Ledger.scope(windowTransactions, accountId)
+    val scopedInstallments = Ledger.scope(installmentTransactions, accountId)
+    val totals = Reports.byCategory(scopedMonth, allCategories)
+    return ReportsUiState(
+        month = yearMonth,
+        accountId = accountId,
+        points = Reports.series(scopedWindow, months),
+        categories = totals,
+        transactions = scopedMonth,
+        accounts = allAccounts.associateBy { it.id },
+        categoriesById = allCategories.associateBy { it.id },
+        expenses = Reports.expenses(scopedMonth),
+        income = Reports.income(scopedMonth),
+        dailyAverage = Reports.dailyAverage(scopedMonth, yearMonth),
+        fixedExpenses = Reports.fixedExpenses(scopedMonth),
+        variableExpenses = Reports.variableExpenses(scopedMonth),
+        savings = Reports.savings(scopedMonth),
+        // El tope es global: filtrar una cuenta no achica el presupuesto, solo el gasto que se
+        // compara contra él. `budgetSpent` sale de las categorías ya recortadas.
+        budgetTotal = Reports.totalBudget(allCategories),
+        budgetSpent = totals.filter { it.budget != null }.sumOf { it.spent },
+        installments = Installments.plans(scopedInstallments),
+    )
 }

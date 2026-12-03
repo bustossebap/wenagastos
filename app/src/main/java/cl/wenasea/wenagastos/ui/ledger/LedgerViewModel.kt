@@ -3,22 +3,27 @@ package cl.wenasea.wenagastos.ui.ledger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
+import cl.wenasea.wenagastos.data.local.entity.AccountSnapshotEntity
 import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.CategoryRepository
+import cl.wenasea.wenagastos.data.repo.SnapshotRepository
 import cl.wenasea.wenagastos.data.repo.TransactionRepository
+import cl.wenasea.wenagastos.domain.Balances
 import cl.wenasea.wenagastos.domain.CategoryTotal
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Reports
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -41,17 +46,37 @@ data class LedgerUiState(
     val transactions: List<TransactionEntity> = emptyList(),
     val accounts: Map<Long, AccountEntity> = emptyMap(),
     val categories: Map<Long, CategoryEntity> = emptyMap(),
+    /**
+     * Saldo corrido de la cuenta elegida al cierre del mes visible (9.4), con signo. `null` cuando
+     * no hay un corte anterior o cuando la línea no aplica (mes futuro).
+     */
+    val balance: Long? = null,
+    /** `true` solo con una cuenta elegida y un mes que ya empezó: «Todas» y el futuro no llevan. */
+    val balanceVisible: Boolean = false,
 ) {
-    val balance: Long get() = income - expenses
+    /** El mes tal como se lee en Inicio: ingresos menos gastos, no el saldo de una cuenta. */
+    val monthBalance: Long get() = income - expenses
 
     /** El nombre de la cuenta filtrada, para los títulos; `null` cuando se ven todas. */
     val accountName: String? get() = accountId?.let { id -> accounts[id]?.name }
 }
 
+/**
+ * Los datos que solo hacen falta para el saldo de una cuenta: sus cortes y lo que pudo moverlos.
+ * Cuando se miran todas las cuentas se dejan vacíos, así que Inicio y «Todas» no consultan
+ * `account_snapshots` ni el flujo de movimientos posteriores al corte más viejo.
+ */
+private data class BalanceInputs(
+    val accountId: Long?,
+    val snapshots: List<AccountSnapshotEntity> = emptyList(),
+    val transactions: List<TransactionEntity> = emptyList(),
+)
+
 class LedgerViewModel(
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
     private val accounts: AccountRepository,
+    private val snapshots: SnapshotRepository,
     /**
      * Mes con el que abre la pantalla. Inicio y Movimientos comparten este ViewModel, así que
      * «Ver movimientos» en octubre tiene que abrir Movimientos **en octubre**: sin esto la lista
@@ -74,6 +99,24 @@ class LedgerViewModel(
      */
     private val accountId = MutableStateFlow(initialAccountId)
 
+    /**
+     * El saldo solo se calcula con una cuenta elegida. Con «Todas» basta con emitir una entrada
+     * vacía: así Inicio —que comparte el ViewModel— no paga las dos consultas de snapshots.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val balanceInputs: Flow<BalanceInputs> = accountId.flatMapLatest { account ->
+        if (account == null) {
+            flowOf(BalanceInputs(accountId = null))
+        } else {
+            combine(
+                snapshots.observeAll(),
+                transactions.observeSinceSnapshotCutoffs(),
+            ) { allSnapshots, afterCutoff ->
+                BalanceInputs(account, allSnapshots, afterCutoff)
+            }
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<LedgerUiState> = month
         .flatMapLatest { yearMonth ->
@@ -85,9 +128,9 @@ class LedgerViewModel(
                 categories.observeAll(),
                 accounts.observeAll(),
                 transactions.observePendingCount(),
-                accountId,
-            ) { monthTransactions, allCategories, allAccounts, pending, account ->
-                buildState(yearMonth, monthTransactions, allCategories, allAccounts, pending, account)
+                balanceInputs,
+            ) { monthTransactions, allCategories, allAccounts, pending, inputs ->
+                buildState(yearMonth, monthTransactions, allCategories, allAccounts, pending, inputs)
             }
         }
         .stateIn(
@@ -111,8 +154,9 @@ class LedgerViewModel(
         allCategories: List<CategoryEntity>,
         allAccounts: List<AccountEntity>,
         pending: Int,
-        account: Long?,
+        inputs: BalanceInputs,
     ): LedgerUiState {
+        val account = inputs.accountId
         // Fase 9.2: mirar una cuenta es mirar el mes a través de ella, no otra pantalla.
         val scoped = Ledger.scope(monthTransactions, account)
         // Reportes ya decide qué movimientos cuentan: lo *Por revisar* no suma y un traspaso
@@ -129,6 +173,15 @@ class LedgerViewModel(
                 )
             }
 
+        // 9.4: el saldo es de la cuenta —no del resultado filtrado— y se corta al cierre del mes
+        // visible. Un mes futuro no tiene saldo y «Todas» tampoco.
+        val cutoff = Balances.balanceCutoff(yearMonth, Dates.currentMonth(), System.currentTimeMillis())
+        val balance = if (account != null && cutoff != null) {
+            Balances.balanceAt(account, inputs.snapshots, inputs.transactions, cutoff)
+        } else {
+            null
+        }
+
         return LedgerUiState(
             month = yearMonth,
             accountId = account,
@@ -140,6 +193,8 @@ class LedgerViewModel(
             transactions = scoped,
             accounts = allAccounts.associateBy { it.id },
             categories = allCategories.associateBy { it.id },
+            balance = balance,
+            balanceVisible = account != null && cutoff != null,
         )
     }
 }

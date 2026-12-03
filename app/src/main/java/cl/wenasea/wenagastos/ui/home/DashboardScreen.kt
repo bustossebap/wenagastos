@@ -119,7 +119,7 @@ fun DashboardScreen(
                 amount = Money.format(state.expenses),
                 stats = listOf(
                     "Ingresos" to Money.format(state.income),
-                    "Balance" to Money.format(state.balance),
+                    "Balance" to Money.format(state.monthBalance),
                     "Por revisar" to state.pendingCount.toString(),
                 ),
                 // El verde del manual en tema claro; en oscuro el bloque sigue en marino.
@@ -210,8 +210,8 @@ fun DashboardScreen(
                 TransactionRow(
                     emoji = state.emojiFor(transaction),
                     emojiColor = state.colorFor(transaction),
-                        title = state.titleFor(transaction),
-                        subtitle = state.subtitleFor(transaction),
+                    title = state.titleFor(transaction),
+                    subtitle = state.subtitleFor(transaction),
                     direction = transaction.direction,
                     amount = transaction.amount,
                     onClick = { onOpenTransaction(transaction.id) },

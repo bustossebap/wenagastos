@@ -2,6 +2,7 @@ package cl.wenasea.wenagastos.ui.reports
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -46,8 +48,10 @@ import cl.wenasea.wenagastos.domain.BudgetStatus
 import cl.wenasea.wenagastos.domain.CategoryTotal
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Installments
+import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Money
 import cl.wenasea.wenagastos.domain.Reports
+import cl.wenasea.wenagastos.ui.common.AccountChip
 import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.BreakdownFigures
 import cl.wenasea.wenagastos.ui.common.BudgetProgress
@@ -83,6 +87,9 @@ fun ReportsScreen(
     val container = LocalContainer.current
     val viewModel: ReportsViewModel = viewModel(factory = VmFactories.reports(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Las cuentas del filtro, en el orden del cálculo: las archivadas no se ofrecen como chip,
+    // aunque siguen sumando en «Todas».
+    val filterAccounts = remember(state.accounts) { Ledger.selectable(state.accounts.values) }
 
     var expandedCategory by rememberSaveable { mutableStateOf<Long?>(null) }
     var showUncategorized by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +112,8 @@ fun ReportsScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Cómo se movió tu plata",
+                    text = state.accountName?.let { "Cómo se movió la plata en $it" }
+                        ?: "Cómo se movió tu plata",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -118,6 +126,33 @@ fun ReportsScreen(
                 onPrevious = viewModel::previousMonth,
                 onNext = viewModel::nextMonth,
             )
+        }
+
+        // 9.7: el mismo filtro por cuenta de Movimientos. Recorta todo el reporte, no una sección.
+        if (filterAccounts.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AccountChip(
+                        label = "Todas",
+                        account = null,
+                        selected = state.accountId == null,
+                        onClick = { viewModel.selectAccount(null) },
+                    )
+                    filterAccounts.forEach { account ->
+                        AccountChip(
+                            label = account.name,
+                            account = account,
+                            selected = state.accountId == account.id,
+                            onClick = { viewModel.selectAccount(account.id) },
+                        )
+                    }
+                }
+            }
         }
 
         item {
@@ -673,6 +708,16 @@ private fun BudgetsCard(
                 actionLabel = "Editar",
                 onAction = onManageCategories,
             )
+            // El tope no se escala por cuenta; el gasto sí. Rotularlo evita leer un presupuesto
+            // global como si fuera de la cuenta elegida.
+            state.accountName?.let { name ->
+                Text(
+                    text = "Presupuesto global · gasto de $name",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             if (rows.isEmpty()) {
                 Text(
                     text = "Crea una categoría de gasto con «Editar» para poder ponerle un " +

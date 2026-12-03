@@ -14,7 +14,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./gradlew :app:assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease        # R8 + shrinkResources; el APK sale sin firma (no se instala tal cual)
 ./gradlew :app:installDebug           # instala en el dispositivo conectado por adb
-./gradlew :app:testDebugUnitTest      # 378 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, saldos, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
+./gradlew :app:testDebugUnitTest      # 414 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, reportes por cuenta, saldos, saldo corrido del mes, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
 # Con el teléfono y el emulador conectados a la vez hay que elegir uno: `ANDROID_SERIAL=<serial>`
 # (los seriales salen de `adb devices -l`). Sin él, Gradle instala el APK y corre las pruebas en
 # los dos, y el `adb` de los otros comandos se niega a adivinar.
@@ -154,6 +154,48 @@ Anotar el punto de partida en *Reportes* (gastos, ingresos, balance del mes) y e
 **Cuotas por pagar.** Las 6 compras en cuotas de la CMR tienen que sumar **$177.829** por pagar.
 
 Si algo sale mal, *Ajustes → Documentos de cuenta → Deshacer la última* borra lo que escribió la última importación y su cierre; se corrige y se vuelve a importar.
+
+### Probar el saldo corrido del mes (9.4)
+
+Con una cuenta elegida, *Movimientos* muestra una línea bajo el subtítulo: **Saldo** en una
+cuenta de efectivo, **Deuda** o **Saldo a favor** en una tarjeta. Es el último cierre anterior
+al mes visible más lo confirmado después de ese cierre; el buscador y la categoría no la
+alteran.
+
+1. *Inicio → Ver cuentas* → abrir **Santander 8777** → *Movimientos*. En el mes en curso la
+   línea dice *Saldo $X*: el cierre de la cartola más los avisos posteriores (el 27-11-2026
+   daba **$819.634 = $840.634 − $21.000**).
+2. Retroceder a un mes **anterior al primer corte** de esa cuenta: dice **Sin saldo**; no toma
+   prestado el cierre de noviembre. Volver al mes con corte: el número reaparece.
+3. Elegir **Todas**: la línea desaparece. Avanzar a un mes futuro: tampoco aparece.
+4. Escribir en el buscador y elegir una categoría: la lista se recorta, el saldo no cambia.
+5. En una tarjeta (CMR o MC Platinum): una deuda se lee **Deuda $X** y un saldo a favor,
+   **Saldo a favor $X**. Sin corte anterior, **Sin saldo**.
+
+Los casos de cálculo están fijados en la JVM por `BalanceAtTest` (varios cortes, corte
+posterior al límite, pendientes/ignorados, traspaso, tarjeta y cortes de mes) y el texto por
+`BalanceTextTest`.
+
+### Probar Reportes por cuenta (9.7)
+
+*Reportes* tiene los mismos chips de cuenta que *Movimientos*, bajo el selector de mes. Al
+elegir una cuenta, **todo** el reporte se recorta a esa cuenta: hero, promedio, categorías y
+su detalle, tendencia de 6 meses, desglose fijo/variable/ahorro y cuotas. “Todas” conserva el
+reporte completo.
+
+1. Abrir *Reportes* en el mes en curso con **Todas**: anotar gastos, ingresos, balance y el
+   total de *Cuotas por pagar*.
+2. Elegir **Santander 8777**: los gastos/ingresos tienen que coincidir con *Movimientos* y
+   *Saldos* de esa cuenta para el mismo mes; la tendencia y las cuotas se recortan también.
+3. En *Presupuestos* tiene que leerse **«Presupuesto global · gasto de Santander 8777»**: el
+   tope no se achica, solo cambia el gasto comparado. Volver a “Todas” y comprobar que no se
+   perdió nada.
+4. Cambiar de mes con la cuenta elegida: la cuenta se conserva y los números siguen al mes.
+5. Elegir una cuenta sin movimientos en el mes: el hero y el desglose no se rompen; quedan en
+   cero y las categorías se ven vacías.
+6. Una cuenta archivada no aparece como chip, pero sigue sumando en “Todas”.
+
+El alcance está fijado en la JVM por `ReportsScopeTest`.
 
 ### Probar el borrado por cuenta y el detalle de las tarjetas
 

@@ -35,6 +35,7 @@ object VmFactories {
                 container.transactions,
                 container.categories,
                 container.accounts,
+                container.snapshots,
                 month,
                 accountId,
             )
