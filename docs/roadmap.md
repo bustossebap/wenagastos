@@ -11,7 +11,7 @@ que leer documentos completos ni la auditoría histórica.
 
 - Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
   `origin/main`.
-- Suite JVM: **423 pruebas, 0 fallas**. Lint: **0 errores, 25 warnings** (03-12-2026;
+- Suite JVM: **432 pruebas, 0 fallas**. Lint: **0 errores, 25 warnings** (03-12-2026;
   los tres del release —`StaticFieldLeak`, `DataExtractionRules` y `AppBundleLocaleChanges`—
   ya están cerrados).
 - Release minificado (R8 + `shrinkResources`, 9,2 MB) y **unsigned**: el `signingConfig`
@@ -258,6 +258,29 @@ el borrado con filas editadas y que no toca la importación anterior; suite JVM 
 pruebas, 0 fallas**; lint 0 errores, 25 warnings. Revisado en `emulator-5554` con la 0.7.1
 firmada: secciones, grupos y botones, y *Inicio* con «Cuentas Bancarias». Pendiente verlo en
 el A34 y borrar una importación real.
+
+### R6 — Entrenar categorías con el historial personal (hecho)
+
+**Contexto mínimo:** `domain/HistoryTraining.kt`, `data/repo/HistoryTrainingRepository.kt`,
+`ui/settings/TrainingScreen.kt`, `ui/settings/TrainingViewModel.kt`.
+
+**Decisión clave:** la planilla vieja **no importa movimientos**. Aporta la categoría que el
+usuario le daba a cada comercio, y se cruza con lo que ya está anotado: mismo monto, fecha
+±5 días, y solo movimientos sin categoría y sin traspaso. Las reglas van a `merchant_rules`
+(la tabla que ya existía): no hay tabla nueva ni migración.
+
+**Flujo:** elegir planilla → detectar columnas por el encabezado (fecha, monto, descripción,
+categoría) → agrupar comercios con sus conflictos → proponer por similitud de palabras la
+categoría de la app, con opción de crear la que falte → vista previa (aplicadas, dudosas,
+sin pareja) → aplicar.
+
+**Reglas fijadas:** no se pisa una categoría existente; una regla necesita 2+ apariciones;
+un cruce con más de un candidato queda dudoso y no se aplica solo.
+
+**Verificado:** `HistoryTrainingTest` (columnas, filas ilegibles, agrupación y conflictos,
+similitud, cruce por monto y fecha, dudosos, y que no toca categorizados ni traspasos);
+suite JVM **432 pruebas, 0 fallas**; lint 0 errores, 25 warnings. La pantalla abre en el A34
+con la 0.7.2. Pendiente probarla con la planilla real.
 
 ## Backlog (no iniciar sin pedido)
 

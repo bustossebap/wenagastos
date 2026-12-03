@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.1` / `versionCode 9` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.2` / `versionCode 10` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Entrenar categorías (0.7.2)** (03-12-2026): pantalla que lee una planilla vieja del
+  usuario —Excel o CSV— y aprende qué categoría le daba a cada comercio. No importa
+  movimientos: cruza cada fila con uno ya anotado (mismo monto, ±5 días, sin categoría y sin
+  traspaso) y guarda reglas en `merchant_rules` con 2+ apariciones. Lo dudoso y lo que no
+  encuentra pareja se muestra antes de aplicar; las categorías que faltan se pueden crear.
 - **Ajustes reorganizado (0.7.1)** (03-12-2026): «Documentos de cuenta» pasó a «Añadir
   historial financiero» con dos teclas —«Importar documento» y «Borrar documento»—, y esa
   sección más «Cuentas» viven bajo «Tus Datos Bancarios». «Cuentas» se parte en *Cuentas
