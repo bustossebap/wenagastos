@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
 import cl.wenasea.wenagastos.data.local.entity.CategoryKind
 import cl.wenasea.wenagastos.data.local.entity.Direction
@@ -47,6 +48,7 @@ import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Installments
 import cl.wenasea.wenagastos.domain.Money
 import cl.wenasea.wenagastos.domain.Reports
+import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.BreakdownFigures
 import cl.wenasea.wenagastos.ui.common.BudgetProgress
 import cl.wenasea.wenagastos.ui.common.CategoryAvatar
@@ -63,6 +65,7 @@ import cl.wenasea.wenagastos.ui.common.budgetOfLabel
 import cl.wenasea.wenagastos.ui.common.budgetPercentLabel
 import cl.wenasea.wenagastos.ui.common.budgetRemainingLabel
 import cl.wenasea.wenagastos.ui.common.digitsOnly
+import cl.wenasea.wenagastos.ui.common.transactionTitle
 import cl.wenasea.wenagastos.ui.theme.Wena
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -150,7 +153,12 @@ fun ReportsScreen(
 
         item { TrendCard(state = state, onSelectMonth = viewModel::selectMonth) }
 
-        item { InstallmentsCard(plans = state.installments) }
+        item {
+            InstallmentsCard(
+                plans = state.installments,
+                accounts = state.accounts,
+            )
+        }
 
         item {
             BudgetsCard(
@@ -435,7 +443,7 @@ private fun CategoryMovements(
             TransactionRow(
                 emoji = total.category?.emoji ?: "❓",
                 emojiColor = total.category?.colorHex?.asColor() ?: Color.Gray,
-                title = transaction.merchantRaw,
+                title = transactionTitle(transaction, state.accounts),
                 subtitle = state.accounts[transaction.accountId]?.name
                     ?.let { "${Dates.dayLabel(transaction.occurredAt)} · $it" }
                     ?: Dates.dayLabel(transaction.occurredAt),
@@ -535,9 +543,14 @@ private fun MonthBreakdownCard(state: ReportsUiState) {
  * el monto grande de la derecha es lo que falta.
  */
 @Composable
-private fun InstallmentsCard(plans: List<Installments.Plan>) {
+private fun InstallmentsCard(
+    plans: List<Installments.Plan>,
+    accounts: Map<Long, AccountEntity>,
+) {
     if (plans.isEmpty()) return
     val pending = plans.sumOf { it.pending }
+    // El total solo dice «cuotas»; el desglose por tarjeta dice de dónde sale cada peso.
+    val byAccount = plans.groupBy { it.accountId }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             SectionHeader(
@@ -550,21 +563,43 @@ private fun InstallmentsCard(plans: List<Installments.Plan>) {
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+            if (byAccount.size > 1) {
+                Text(
+                    text = byAccount.entries.joinToString(" · ") { (accountId, group) ->
+                        val name = accounts[accountId]?.name ?: "Tarjeta"
+                        "$name ${Money.format(group.sumOf { it.pending })}"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 text = "Lo que te falta pagar en las cuotas que vienen.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            plans.forEach { plan -> InstallmentRow(plan) }
+            plans.forEach { plan ->
+                InstallmentRow(plan = plan, account = accounts[plan.accountId])
+            }
         }
     }
 }
 
-/** Una compra en cuotas: el comercio, en qué cuota va y cuánto falta. */
+/** Una compra en cuotas: de qué tarjeta es, el comercio, en qué cuota va y cuánto falta. */
 @Composable
-private fun InstallmentRow(plan: Installments.Plan) {
+private fun InstallmentRow(plan: Installments.Plan, account: AccountEntity?) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            account?.let {
+                BankLogo(
+                    institution = it.institution,
+                    colorHex = it.colorHex,
+                    size = 18,
+                )
+            }
             Text(
                 text = plan.merchant,
                 style = MaterialTheme.typography.bodyMedium,
@@ -578,9 +613,11 @@ private fun InstallmentRow(plan: Installments.Plan) {
                 fontWeight = FontWeight.SemiBold,
             )
         }
+        val installment = "Cuota ${plan.paid} de ${plan.total} · " +
+            "${Money.format(plan.perCharge)} al mes" +
+            (if (plan.remaining == 1) " · falta 1" else " · faltan ${plan.remaining}")
         Text(
-            text = "Cuota ${plan.paid} de ${plan.total} · ${Money.format(plan.perCharge)} al mes" +
-                (if (plan.remaining == 1) " · falta 1" else " · faltan ${plan.remaining}"),
+            text = account?.let { "${it.name} · $installment" } ?: installment,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

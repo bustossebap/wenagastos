@@ -48,6 +48,7 @@ import cl.wenasea.wenagastos.ui.common.categoryColor
 import cl.wenasea.wenagastos.ui.common.categoryEmoji
 import cl.wenasea.wenagastos.ui.common.plural
 import cl.wenasea.wenagastos.ui.common.transactionSubtitle
+import cl.wenasea.wenagastos.ui.common.transactionTitle
 import cl.wenasea.wenagastos.ui.ledger.LedgerUiState
 import cl.wenasea.wenagastos.ui.ledger.LedgerViewModel
 import java.time.YearMonth
@@ -209,8 +210,8 @@ fun DashboardScreen(
                 TransactionRow(
                     emoji = state.emojiFor(transaction),
                     emojiColor = state.colorFor(transaction),
-                    title = transaction.merchantRaw,
-                    subtitle = state.subtitleFor(transaction),
+                        title = state.titleFor(transaction),
+                        subtitle = state.subtitleFor(transaction),
                     direction = transaction.direction,
                     amount = transaction.amount,
                     onClick = { onOpenTransaction(transaction.id) },
@@ -231,10 +232,13 @@ fun DashboardScreen(
 private const val HOME_MOVEMENTS_SHOWN = 6
 
 internal fun LedgerUiState.emojiFor(transaction: TransactionEntity): String =
-    categoryEmoji(transaction, categories)
+    categoryEmoji(transaction, categories, accounts)
 
 internal fun LedgerUiState.colorFor(transaction: TransactionEntity): Color =
     categoryColor(transaction, categories)
+
+internal fun LedgerUiState.titleFor(transaction: TransactionEntity): String =
+    transactionTitle(transaction, accounts)
 
 internal fun LedgerUiState.subtitleFor(transaction: TransactionEntity): String =
     transactionSubtitle(transaction, categories, accounts)

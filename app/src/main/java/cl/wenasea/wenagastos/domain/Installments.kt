@@ -35,6 +35,8 @@ object Installments {
     data class Plan(
         /** El comercio de la compra, como lo escribió el banco. */
         val merchant: String,
+        /** La tarjeta que está pagando la compra, para poder mostrar de dónde es. */
+        val accountId: Long,
         /** Cuántas cuotas tiene la compra. */
         val total: Int,
         /** Cuántas van pagadas, contando la del mes. */
@@ -146,17 +148,19 @@ object Installments {
     /**
      * Las compras en cuotas que todavía se están pagando, agrupadas por compra.
      *
-     * Una compra se reconoce por el comercio, cuántas cuotas son y el precio original: la cartola
-     * repite los tres en cada cuota. El comercio entra en la clave a propósito —dos compras
-     * distintas en la misma tienda con el mismo número de cuotas son dos compras, y una de ellas
-     * puede estar pagada— y la cuenta no, porque una compra no cambia de tarjeta a mitad de camino.
+     * Una compra se reconoce por el comercio, cuántas cuotas son, el precio original y la tarjeta:
+     * la cartola repite los cuatro en cada cuota. El comercio y la tarjeta entran en la clave a
+     * propósito —dos compras iguales en la misma tienda, o la misma compra repetida en dos
+     * tarjetas, son dos compras— y así el logo de «Cuotas por pagar» dice de dónde sale cada una.
      *
      * Una compra ya pagada se cae de la lista: «Cuotas por pagar» es la parte del sueldo que está
      * comprometida, no un archivo de compras.
      */
     fun plans(transactions: List<TransactionEntity>): List<Plan> = transactions
         .filter { (it.installmentTotal ?: 0) > 1 }
-        .groupBy { Key(TextNorm.key(it.merchantRaw), it.installmentTotal, it.originAmount) }
+        .groupBy {
+            Key(TextNorm.key(it.merchantRaw), it.installmentTotal, it.originAmount, it.accountId)
+        }
         .mapNotNull { (key, charges) -> planOf(key, charges) }
         .filter { it.remaining > 0 }
         .sortedWith(compareByDescending<Plan> { it.pending }.thenBy { it.merchant })
@@ -175,6 +179,7 @@ object Installments {
             .coerceIn(0, total)
         return Plan(
             merchant = latest.merchantRaw.ifBlank { "Compra en cuotas" },
+            accountId = latest.accountId,
             total = total,
             paid = paid,
             perCharge = perCharge,
@@ -183,7 +188,12 @@ object Installments {
     }
 
     /** Lo que identifica a una compra en cuotas entre todas las filas que la cobran. */
-    private data class Key(val merchant: String, val total: Int?, val origin: Long?)
+    private data class Key(
+        val merchant: String,
+        val total: Int?,
+        val origin: Long?,
+        val accountId: Long,
+    )
 
     /** `05/06` y `5 DE 12`: la cuota y el total, con la barra o el «de» que use el banco. */
     private val RATIO = Regex("""^(\d{1,2})\s*(?:/|de)\s*(\d{1,2})$""", RegexOption.IGNORE_CASE)

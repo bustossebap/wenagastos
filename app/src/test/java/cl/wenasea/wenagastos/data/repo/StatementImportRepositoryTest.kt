@@ -710,6 +710,8 @@ class StatementImportRepositoryTest {
         // Falta lo que todavía no se facturó: dos cuotas de la de Ikea y cinco del protector.
         assertEquals(57_986L + 45_825L, plans.sumOf { it.pending })
         assertEquals(2, plans.first { it.merchant == "Ikea" }.remaining)
+        // Cada compra recuerda de qué tarjeta es, para poder dibujar su logo en Reportes.
+        assertEquals(id, plans.first { it.merchant == "Ikea" }.accountId)
     }
 
     @Test

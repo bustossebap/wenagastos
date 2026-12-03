@@ -33,6 +33,14 @@ class TransactionTextTest {
         colorHex = "#7CB342",
     )
 
+    private val tarjeta = AccountEntity(
+        id = 3L,
+        name = "Santander MC Platinum Latam",
+        institution = Institution.SANTANDER,
+        kind = AccountKind.CREDIT,
+        colorHex = "#EC0000",
+    )
+
     private val supermercado = CategoryEntity(
         id = 10L,
         name = "Supermercado",
@@ -41,7 +49,7 @@ class TransactionTextTest {
         kind = CategoryKind.EXPENSE,
     )
 
-    private val accounts = listOf(santander, falabella).associateBy { it.id }
+    private val accounts = listOf(santander, falabella, tarjeta).associateBy { it.id }
     private val categories = mapOf(supermercado.id to supermercado)
 
     @Test
@@ -61,6 +69,31 @@ class TransactionTextTest {
         // Las dos patas dicen lo mismo: la plata va de Santander a Falabella.
         assertEquals("Santander Cta. Cte. → Falabella Cta. Cte.", transactionSubtitle(entra, categories, accounts))
         assertFalse(transactionSubtitle(sale, categories, accounts).contains("Sin categoría"))
+    }
+
+    @Test
+    fun `un pago de tarjeta se identifica en las dos patas`() {
+        // Efectivo → tarjeta: no es un traspaso cualquiera, es el pago de la factura.
+        val sale = transfer(santander.id, tarjeta.id, Direction.DEBIT)
+        val entra = transfer(tarjeta.id, santander.id, Direction.CREDIT)
+
+        assertEquals(CARD_PAYMENT_EMOJI, categoryEmoji(sale, categories, accounts))
+        assertEquals(CARD_PAYMENT_EMOJI, categoryEmoji(entra, categories, accounts))
+        assertEquals(CARD_PAYMENT_LABEL, transactionTitle(sale, accounts))
+        assertEquals(CARD_PAYMENT_LABEL, transactionTitle(entra, accounts))
+        assertEquals(
+            "Santander Cta. Cte. → Santander MC Platinum Latam",
+            transactionSubtitle(entra, categories, accounts),
+        )
+    }
+
+    @Test
+    fun `un traspaso desde la tarjeta a efectivo no es pago de tarjeta`() {
+        // El avance o la devolución va al revés: la tarjeta no es el destino, no se paga.
+        val avance = transfer(tarjeta.id, santander.id, Direction.DEBIT)
+
+        assertEquals(TRANSFER_EMOJI, categoryEmoji(avance, categories, accounts))
+        assertEquals("Transferencia", transactionTitle(avance, accounts))
     }
 
     @Test

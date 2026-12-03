@@ -219,7 +219,7 @@ fun MovementsScreen(
                     TransactionRow(
                         emoji = state.emojiFor(transaction),
                         emojiColor = state.colorFor(transaction),
-                        title = transaction.merchantRaw,
+                        title = state.titleFor(transaction),
                         subtitle = state.subtitleFor(transaction),
                         direction = transaction.direction,
                         amount = transaction.amount,

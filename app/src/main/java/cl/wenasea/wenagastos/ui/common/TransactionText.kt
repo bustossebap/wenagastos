@@ -2,6 +2,7 @@ package cl.wenasea.wenagastos.ui.common
 
 import androidx.compose.ui.graphics.Color
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
+import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.domain.Installments
@@ -15,9 +16,40 @@ import cl.wenasea.wenagastos.domain.transferEnds
  * Un traspaso no tiene categoría —la plata no se gastó, cambió de cuenta— así que se dibuja con
  * `↔️` y no con el `❓` de los gastos que quedaron sin clasificar.
  */
-fun categoryEmoji(transaction: TransactionEntity, categories: Map<Long, CategoryEntity>): String {
-    if (transaction.isTransfer) return TRANSFER_EMOJI
+fun categoryEmoji(
+    transaction: TransactionEntity,
+    categories: Map<Long, CategoryEntity>,
+    accounts: Map<Long, AccountEntity> = emptyMap(),
+): String {
+    if (transaction.isTransfer) {
+        return if (isCreditCardPayment(transaction, accounts)) CARD_PAYMENT_EMOJI else TRANSFER_EMOJI
+    }
     return transaction.categoryId?.let { categories[it]?.emoji } ?: "❓"
+}
+
+/**
+ * Un pago de tarjeta de crédito no es un traspaso cualquiera: sale plata de una cuenta de efectivo
+ * y entra a una tarjeta. Se identifica por las dos cuentas, no por el texto que escribió el banco
+ * —«Movimiento Santander», «Traspaso Internet a T. Crédito»—, así las dos patas dicen lo mismo.
+ */
+fun isCreditCardPayment(
+    transaction: TransactionEntity,
+    accounts: Map<Long, AccountEntity>,
+): Boolean {
+    if (!transaction.isTransfer) return false
+    val ends = transaction.transferEnds()
+    val origin = ends.originId?.let { accounts[it] } ?: return false
+    val destination = ends.destinationId?.let { accounts[it] } ?: return false
+    return origin.kind != AccountKind.CREDIT && destination.kind == AccountKind.CREDIT
+}
+
+fun transactionTitle(
+    transaction: TransactionEntity,
+    accounts: Map<Long, AccountEntity>,
+): String = if (isCreditCardPayment(transaction, accounts)) {
+    CARD_PAYMENT_LABEL
+} else {
+    transaction.merchantRaw
 }
 
 fun categoryColor(transaction: TransactionEntity, categories: Map<Long, CategoryEntity>): Color =
@@ -47,3 +79,7 @@ fun transactionSubtitle(
 
 /** El mismo par de cuentas que se lee en la lista, para el globo del avatar. */
 const val TRANSFER_EMOJI = "↔️"
+
+/** Un pago de tarjeta se distingue del traspaso común en el globo y en el título. */
+const val CARD_PAYMENT_EMOJI = "💳"
+const val CARD_PAYMENT_LABEL = "Pago de Tarjeta de Crédito"
