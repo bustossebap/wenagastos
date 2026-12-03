@@ -47,6 +47,7 @@ import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.domain.BudgetStatus
 import cl.wenasea.wenagastos.domain.CategoryTotal
 import cl.wenasea.wenagastos.domain.Dates
+import cl.wenasea.wenagastos.domain.FixedProjection
 import cl.wenasea.wenagastos.domain.Installments
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Money
@@ -193,6 +194,11 @@ fun ReportsScreen(
                 plans = state.installments,
                 accounts = state.accounts,
             )
+        }
+
+        // 9.8: solo en el mes actual y solo si el último mes cerrado dejó fijos que proyectar.
+        state.projection?.let { projection ->
+            item { FixedProjectionCard(projection) }
         }
 
         item {
@@ -661,6 +667,58 @@ private fun InstallmentRow(plan: Installments.Plan, account: AccountEntity?) {
             share = plan.paid / plan.total.toFloat(),
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+/**
+ * La proyección de fijos (9.8): el monto del último mes cerrado repetido en el actual y los dos
+ * siguientes. Va aparte de «Cómo se compuso el mes» para no mezclar gasto real con estimación; las
+ * cuotas no entran acá porque ya están en «Cuotas por pagar».
+ */
+@Composable
+private fun FixedProjectionCard(projection: FixedProjection) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            SectionHeader(
+                title = "Proyección de fijos",
+                subtitle = "Base: ${Dates.monthLabel(projection.baseMonth)}",
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = Money.format(projection.monthly),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Estimado para ${projection.months.size} meses",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            projection.months.forEach { month ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = Dates.monthLabel(month),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = Money.format(projection.monthly),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Estimación plana: repite los fijos del último mes cerrado. No incluye " +
+                    "cuotas, que están en «Cuotas por pagar», ni cambios de renta o servicios.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

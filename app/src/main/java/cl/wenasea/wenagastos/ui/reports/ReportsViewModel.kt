@@ -12,6 +12,7 @@ import cl.wenasea.wenagastos.data.repo.TransactionRepository
 import cl.wenasea.wenagastos.domain.CategoryFields
 import cl.wenasea.wenagastos.domain.CategoryTotal
 import cl.wenasea.wenagastos.domain.Dates
+import cl.wenasea.wenagastos.domain.FixedProjection
 import cl.wenasea.wenagastos.domain.Installments
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.MonthPoint
@@ -53,6 +54,11 @@ data class ReportsUiState(
     val budgetSpent: Long = 0L,
     /** Las compras en cuotas que todavía se están pagando, de la que más debe a la que menos. */
     val installments: List<Installments.Plan> = emptyList(),
+    /**
+     * Proyección plana de los fijos recurrentes (9.8). Solo existe en el mes actual; en cualquier
+     * otro mes la tarjeta no aparece. `null` también cuando no hay fijos que proyectar.
+     */
+    val projection: FixedProjection? = null,
 ) {
     val balance: Long get() = income - expenses
 
@@ -88,6 +94,7 @@ class ReportsViewModel(
     val state: StateFlow<ReportsUiState> = month
         .flatMapLatest { yearMonth ->
             val months = window(yearMonth)
+            val currentMonth = Dates.currentMonth()
             combine(
                 transactions.observeBetween(
                     Dates.monthStart(yearMonth),
@@ -120,6 +127,7 @@ class ReportsViewModel(
                     allCategories = inputs.allCategories,
                     allAccounts = inputs.allAccounts,
                     installmentTransactions = inputs.installmentTransactions,
+                    currentMonth = currentMonth,
                 )
             }
         }
@@ -222,11 +230,19 @@ internal fun buildReportsState(
     allCategories: List<CategoryEntity>,
     allAccounts: List<AccountEntity>,
     installmentTransactions: List<TransactionEntity>,
+    currentMonth: YearMonth = Dates.currentMonth(),
 ): ReportsUiState {
     val scopedMonth = Ledger.scope(monthTransactions, accountId)
     val scopedWindow = Ledger.scope(windowTransactions, accountId)
     val scopedInstallments = Ledger.scope(installmentTransactions, accountId)
     val totals = Reports.byCategory(scopedMonth, allCategories)
+    // 9.8: la proyección se ancla al último mes cerrado y solo se muestra en el mes actual. La
+    // ventana ya está recortada por cuenta, así que el fijo de una cuenta no se cuela en otra.
+    val projection = if (yearMonth == currentMonth) {
+        Reports.fixedProjection(scopedWindow, allCategories, currentMonth)
+    } else {
+        null
+    }
     return ReportsUiState(
         month = yearMonth,
         accountId = accountId,
@@ -246,5 +262,6 @@ internal fun buildReportsState(
         budgetTotal = Reports.totalBudget(allCategories),
         budgetSpent = totals.filter { it.budget != null }.sumOf { it.spent },
         installments = Installments.plans(scopedInstallments),
+        projection = projection,
     )
 }

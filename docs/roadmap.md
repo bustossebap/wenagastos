@@ -11,7 +11,7 @@ que leer documentos completos ni la auditoría histórica.
 
 - Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
   `origin/main`.
-- Suite JVM: **414 pruebas, 0 fallas** (cierre de R3). Lint: **0 errores, 28 warnings**
+- Suite JVM: **420 pruebas, 0 fallas** (cierre de R4). Lint: **0 errores, 28 warnings**
   (de la auditoría; no se repitió después).
 - Release minificado (R8 + `shrinkResources`, 9,1 MB) pero **unsigned**: todavía no se
   firma ni se instala tal cual.
@@ -184,17 +184,41 @@ pruebas, 0 fallas**. Receta manual en `docs/pruebas.md` → *Probar Reportes por
 cuenta; “Todas” no cambia; Presupuestos dice que el tope es global; la cuenta elegida
 sobrevive al cambio de mes; tests JVM verdes.
 
-### R4 — 9.8: gastos fijos recurrentes y proyección
+### R4 — 9.8: gastos fijos recurrentes y proyección (hecho)
 
 **Contexto mínimo:** `docs/estado.md` (9.8), `domain/Reports.kt`, `domain/Spending.kt`,
 `domain/Installments.kt`, `ui/reports/ReportsScreen.kt`,
 `ui/reports/ReportsViewModel.kt`, `data/local/entity/Entities.kt`. Depende de 9.7.
 
-**Alcance:** identificar gastos fijos recurrentes y proyectar meses futuros; no duplicar
-la naturaleza FIJO de categoría. Debe definirse con datos reales antes de codificar.
+**Decisiones (cerradas):**
 
-**Aceptación:** una proyección explicable con supuestos visibles; no altera los totales
-históricos; tests de cálculo.
+- Fijo recurrente = categoría con `CategoryNature.FIXED` **activa**. No hay detección
+  automática ni marcas por comercio.
+- Base: el último mes completo, el anterior al mes actual. Solo suman débitos confirmados,
+  sin cuota (`installmentTotal == null`) y sin traspaso, de esas categorías. La cuota no
+  entra: ya tiene su tarjeta y así no se cuenta dos veces.
+- Horizonte: el mes actual y los dos siguientes, todos con el mismo monto base. Es una
+  estimación plana y la tarjeta lo dice.
+- Solo se muestra cuando el mes visible es el actual; en meses pasados o futuros no aparece.
+- Respeta el filtro de cuenta de R3: «Todas» suma todas; una cuenta, solo sus fijos.
+- No altera 9.5b (`Spending.fixed` sigue siendo la cuota) ni la tendencia. Es una tarjeta
+  aparte entre «Cuotas por pagar» y «Presupuestos».
+
+**Alcance:** `Spending.recurringFixed` (sin tocar `fixed`); `Reports.FixedProjection` y
+`Reports.fixedProjection` puros; `ReportsUiState.projection`, calculado en
+`buildReportsState` solo con `yearMonth == currentMonth` y la ventana ya recortada por
+cuenta; `FixedProjectionCard` en Reportes. `currentMonth` es parámetro de la función pura
+para tests deterministas. Sin esquema nuevo ni migraciones.
+
+**Verificado:** `ReportsProjectionTest` (matriz de la base con FIJO normal, cuota, variable,
+ahorro, traspaso, pendiente, ignorado, ingreso y categoría archivada; sin fijos; «Todas» vs
+una cuenta; cuenta sin fijos; mes actual vs pasado/futuro; 9.5b y tendencia intactos); suite
+JVM **420 pruebas, 0 fallas**. Falta la revisión manual en el A34.
+
+**Aceptación:** en el mes actual, Reportes muestra una tarjeta con la base del último mes
+cerrado y el mismo monto estimado para los 3 meses siguientes; solo suma fijos FIJO
+confirmados, sin cuotas, traspasos ni pendientes; respeta la cuenta elegida; en otros meses
+no aparece; tests JVM verdes y revisión manual.
 
 ## Backlog (no iniciar sin pedido)
 
@@ -210,11 +234,11 @@ históricos; tests de cálculo.
 
 ## Dependencias
 
-- R0, R1.5, R2 y R3 están cerrados en código; R2 y R3 solo esperan verificación en el A34.
+- R0, R1.5, R2, R3 y R4 están cerrados en código; solo esperan verificación en el A34.
 - R1 sigue pendiente en el A34 (captura real): puede cambiar los números de 9.5b/9.6, no
   la fórmula de 9.4.
-- R4 depende de R3.
-- R0/R1 pueden ir en sesiones separadas; no mezclar con R2/R3.
+- R4 depende de R3 y ya está cerrado en código.
+- R0/R1 pueden ir en sesiones separadas; no mezclar con R2/R3/R4.
 
 ## Cómo empezar una sesión
 

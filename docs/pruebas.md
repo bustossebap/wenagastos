@@ -14,7 +14,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./gradlew :app:assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease        # R8 + shrinkResources; el APK sale sin firma (no se instala tal cual)
 ./gradlew :app:installDebug           # instala en el dispositivo conectado por adb
-./gradlew :app:testDebugUnitTest      # 414 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, reportes por cuenta, saldos, saldo corrido del mes, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
+./gradlew :app:testDebugUnitTest      # 420 pruebas: parsers, montos, categorías, traspasos, cuotas, reglas, motor, reportes, reportes por cuenta, proyección de fijos, saldos, saldo corrido del mes, cupo, ciclo y deuda de la tarjeta, export/respaldo, cartolas en CSV, en PDF y en Excel, cabecera/llave de la base, estado de las apps de banco, recordatorio de respaldo, rutas de navegación, logos de banco, texto del aviso de la barra, contraste de la paleta y modo de color
 # Con el teléfono y el emulador conectados a la vez hay que elegir uno: `ANDROID_SERIAL=<serial>`
 # (los seriales salen de `adb devices -l`). Sin él, Gradle instala el APK y corre las pruebas en
 # los dos, y el `adb` de los otros comandos se niega a adivinar.
@@ -196,6 +196,26 @@ reporte completo.
 6. Una cuenta archivada no aparece como chip, pero sigue sumando en “Todas”.
 
 El alcance está fijado en la JVM por `ReportsScopeTest`.
+
+### Probar la proyección de fijos (9.8)
+
+En el **mes actual**, *Reportes* muestra «Proyección de fijos» entre «Cuotas por pagar» y
+«Presupuestos». Toma los gastos fijos del último mes cerrado y repite el mismo monto en el
+mes actual y los dos siguientes. Solo suma débitos confirmados, sin cuota y sin traspaso, de
+categorías con naturaleza **Fijo** y activas; una categoría archivada no entra.
+
+1. En el mes actual, con **Todas**, anotar el monto mensual y los 3 meses que lista (actual,
+   +1 y +2). Tiene que coincidir con la suma de las categorías FIJO del mes anterior, sin
+   cuotas ni traspasos.
+2. Elegir una cuenta: el monto baja a sus fijos; las cuotas siguen aparte en «Cuotas por
+   pagar».
+3. Elegir una cuenta sin fijos en el mes anterior: la tarjeta no aparece.
+4. Retroceder un mes o avanzar al siguiente: la tarjeta desaparece; volver al actual la trae
+   de vuelta.
+5. Confirmar que «Cómo se compuso el mes» no cambió: sus *Fijos* siguen siendo las cuotas y
+   la tendencia de 6 meses sigue igual.
+
+El cálculo está fijado en la JVM por `ReportsProjectionTest`.
 
 ### Probar el borrado por cuenta y el detalle de las tarjetas
 

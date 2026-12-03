@@ -15,6 +15,19 @@ data class MonthPoint(
 )
 
 /**
+ * La proyección plana de gastos fijos recurrentes (9.8): el monto del último mes cerrado repetido
+ * en [months]. Es una estimación explicable, no un modelo de rentas ni de servicios.
+ */
+data class FixedProjection(
+    /** El mes completo que sirve de base: el anterior al mes actual. */
+    val baseMonth: YearMonth,
+    /** El monto mensual estimado: lo fijo recurrente de [baseMonth]. */
+    val monthly: Long,
+    /** Los meses proyectados, del actual en adelante. */
+    val months: List<YearMonth>,
+)
+
+/**
  * Qué tan cerca está una categoría de su presupuesto.
  * [OK] mientras va bajo el 80 %, [NEAR] desde el 80 % y [OVER] al llegar o pasarse.
  */
@@ -200,6 +213,37 @@ object Reports {
      */
     fun savings(transactions: List<TransactionEntity>): Long =
         Spending.savings(transactions)
+
+    /**
+     * Proyección de gastos fijos recurrentes (9.8).
+     *
+     * Toma de [windowTransactions] el último mes cerrado —el anterior a [currentMonth]— y suma los
+     * débitos confirmados, sin cuota ni traspaso, de categorías FIJO activas ([Spending.recurringFixed]).
+     * Ese monto se repite igual en [currentMonth] y los dos meses siguientes: es una estimación
+     * plana y así se explica en la tarjeta.
+     *
+     * [windowTransactions] ya viene recortada por cuenta cuando corresponde, así que acá no se
+     * repite ese filtro. Devuelve `null` cuando no hay fijos que proyectar.
+     */
+    fun fixedProjection(
+        windowTransactions: List<TransactionEntity>,
+        categories: List<CategoryEntity>,
+        currentMonth: YearMonth,
+    ): FixedProjection? {
+        val baseMonth = currentMonth.minusMonths(1)
+        val base = Spending.recurringFixed(
+            windowTransactions.filter {
+                YearMonth.from(Dates.toLocalDate(it.occurredAt)) == baseMonth
+            },
+            categories.associateBy { it.id },
+        )
+        if (base <= 0L) return null
+        return FixedProjection(
+            baseMonth = baseMonth,
+            monthly = base,
+            months = (0L..2L).map { currentMonth.plusMonths(it) },
+        )
+    }
 
     /** Suma de los presupuestos de las categorías de gasto activas. */
     fun totalBudget(categories: List<CategoryEntity>): Long = categories

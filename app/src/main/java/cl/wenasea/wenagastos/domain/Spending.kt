@@ -1,5 +1,7 @@
 package cl.wenasea.wenagastos.domain
 
+import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
+import cl.wenasea.wenagastos.data.local.entity.CategoryNature
 import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
@@ -40,9 +42,7 @@ internal object Spending {
 
     /** Gasto variable: débitos sueltos, ni cuota ni traspaso. */
     fun variable(transactions: List<TransactionEntity>): Long =
-        confirmedDebits(transactions)
-            .filter { it.installmentTotal == null && !it.isTransfer }
-            .sumOf { it.amount }
+        looseDebits(transactions).sumOf { it.amount }
 
     /**
      * Ahorro: la pata que **sale** de un traspaso entre cuentas propias.
@@ -54,6 +54,35 @@ internal object Spending {
         confirmedDebits(transactions)
             .filter { it.isTransfer }
             .sumOf { it.amount }
+
+    /**
+     * Gasto fijo **recurrente** (9.8): débitos confirmados, sin cuota y sin traspaso, de
+     * categorías con [CategoryNature.FIXED] activas.
+     *
+     * No es [fixed]: ese cubo sigue siendo la cuota, que ya se paga sola y tiene su propia
+     * tarjeta. Acá se busca lo que se repite todos los meses por naturaleza de la categoría, no
+     * por haberlo comprado en cuotas; mezclar ambos contaría dos veces la misma compra.
+     */
+    fun recurringFixed(
+        transactions: List<TransactionEntity>,
+        categoriesById: Map<Long, CategoryEntity>,
+    ): Long = looseDebits(transactions)
+        .filter {
+            categoriesById[it.categoryId]?.let { category ->
+                !category.isArchived && category.nature == CategoryNature.FIXED
+            } == true
+        }
+        .sumOf { it.amount }
+
+    /**
+     * Débitos confirmados sueltos: ni cuota ni traspaso.
+     *
+     * Es la base compartida de [variable] y [recurringFixed]; tenerla en un solo lugar evita que el
+     * desglose del mes y la proyección se separen si mañana cambia el criterio.
+     */
+    private fun looseDebits(transactions: List<TransactionEntity>): List<TransactionEntity> =
+        confirmedDebits(transactions)
+            .filter { it.installmentTotal == null && !it.isTransfer }
 
     /**
      * Débitos confirmados crudos, traspasos **incluidos**.

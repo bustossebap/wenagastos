@@ -45,13 +45,19 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   `AccountChip` que Movimientos) que recortan hero, categorías, tendencia de 6 meses,
   desglose y cuotas con `Ledger.scope`; el presupuesto sigue siendo global y se rotula
   «Presupuesto global · gasto de {cuenta}». “Todas” no cambia. Falta verlo en el A34.
+- **R4 / 9.8 proyección de fijos** cerrado en código: `Spending.recurringFixed` suma los
+  débitos confirmados, sin cuota ni traspaso, de categorías FIJO activas del último mes
+  cerrado; `Reports.fixedProjection` repite ese monto en el mes actual y los dos siguientes.
+  La tarjeta «Proyección de fijos» aparece solo en el mes actual, respeta el filtro de
+  cuenta y no cambia 9.5b (fijo = cuota) ni la tendencia. Falta verlo en el A34.
 
 ## Último verificado
-- Suite completa (03-12-2026): **414 pruebas en la JVM, 0 fallas, 0 errores**
+- Suite completa (03-12-2026): **420 pruebas en la JVM, 0 fallas, 0 errores**
   (`:app:testDebugUnitTest` con JDK 21). Sin `JAVA_HOME` al JDK 21 la corrida
   ni configura: el `java` del sistema es 8. Incluye `XlsTest`, `SpendingTest`,
   `BalancesUiStateTest`, `MovementSearchTest`, `BalanceAtTest`, `BalanceTextTest`,
-  `ReportsScopeTest` y la validación de cuota compartida en `InstallmentsTest`.
+  `ReportsScopeTest`, `ReportsProjectionTest` y la validación de cuota compartida en
+  `InstallmentsTest`.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
   **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
   artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y
@@ -153,7 +159,9 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
    deuda y «Sin saldo» cuando no hay corte anterior (receta en `docs/pruebas.md`).
 4. R3 está cerrado en código: verificar en el A34 los chips de cuenta de *Reportes* y que
    «Todas» siga igual (receta en `docs/pruebas.md`).
-5. Después: 9.8 gastos fijos recurrentes con proyección (R4).
+5. R4 está cerrado en código: verificar en el A34 la tarjeta «Proyección de fijos» del mes
+   actual, su base del mes anterior y que desaparezca al cambiar de mes (receta en
+   `docs/pruebas.md`).
 
 ## Archivos calientes (solo si la tarea es de esta fase)
 - `ui/balances/`: `BalancesViewModel.kt`, `BalancesSummaryCard.kt`,
