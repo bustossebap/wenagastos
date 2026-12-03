@@ -112,7 +112,8 @@ traspasos ni el esquema.
 **Aceptación:** el buscador recorta la lista, el conteo, el encabezado y los subtotales diarios;
 el vacío filtrado ofrece «Limpiar filtros». `MovementSearchTest` cubre texto, monto, categoría y
 orden. Smoke verificado en `emulator-5554` con texto, monto exacto, «Sin categoría», el vacío y el
-cambio de mes; falta solo repetir con el traspaso de $752.941 en la base del A34.
+cambio de mes. **Verificado en el A34** (03-12-2026): en noviembre de 2026, `752.941`
+devuelve el traspaso sin pareja «Traspaso Internet de Cuent…», +$752.941.
 
 ### R2 — 9.4: saldo corrido del mes (hecho)
 
@@ -146,12 +147,14 @@ tarjeta, cortes de mes) y `BalanceTextTest` (Deuda / Saldo a favor / Sin saldo);
 cuenta de efectivo en diciembre, *Sin saldo* en octubre (sin corte anterior) y en la
 tarjeta sin corte, *Deuda $250.000* tras escribir la deuda de la MC Platinum, sin línea en
 «Todas» ni en enero 2027, y el buscador no cambia el saldo. Receta manual en
-`docs/pruebas.md` → *Probar el saldo corrido del mes*; **falta verlo en el A34**.
+`docs/pruebas.md` → *Probar el saldo corrido del mes*. **Verificado en el A34**
+(03-12-2026): *Saldo $1.915* en la Cta. Cte. 1483 y *Deuda $1.147.430* en la MC Platinum
+(noviembre), *Sin saldo* en Falabella 8777 (octubre), sin línea en «Todas» ni en enero 2027.
 
 **Aceptación:** con una cuenta seleccionada, el encabezado muestra el saldo corrido del
 mes; cambiar mes o movimiento lo actualiza; “Todas” no muestra saldo; la tarjeta muestra
-deuda; sin snapshot muestra “Sin saldo”. Tests de dominio verdes; verificación manual
-pendiente en el A34.
+deuda; sin snapshot muestra “Sin saldo”. Tests de dominio verdes; verificación manual en el
+A34 hecha.
 
 ### R3 — 9.7: reportes por cuenta (hecho)
 
@@ -177,8 +180,10 @@ pendiente en el A34.
 
 **Verificado:** `ReportsScopeTest` (Todas igual que hoy, gastos/ingresos/desglose/categorías
 por cuenta, tarjeta, tendencia, cuotas, cuenta vacía y mes elegido); suite JVM **414
-pruebas, 0 fallas**. Receta manual en `docs/pruebas.md` → *Probar Reportes por cuenta*;
-**falta verlo en el A34**.
+pruebas, 0 fallas**. Receta manual en `docs/pruebas.md` → *Probar Reportes por cuenta*.
+**Verificado en el A34** (03-12-2026): al elegir la CMR cambian hero, categorías, tendencia
+y cuotas (de $390.744 a $212.915); Presupuestos rotula «Presupuesto global · gasto de
+Falabella CMR» y la cuenta elegida sobrevive al cambio de mes.
 
 **Aceptación:** al elegir una cuenta todos los números de Reportes corresponden solo a esa
 cuenta; “Todas” no cambia; Presupuestos dice que el tope es global; la cuenta elegida
@@ -213,12 +218,15 @@ para tests deterministas. Sin esquema nuevo ni migraciones.
 **Verificado:** `ReportsProjectionTest` (matriz de la base con FIJO normal, cuota, variable,
 ahorro, traspaso, pendiente, ignorado, ingreso y categoría archivada; sin fijos; «Todas» vs
 una cuenta; cuenta sin fijos; mes actual vs pasado/futuro; 9.5b y tendencia intactos); suite
-JVM **420 pruebas, 0 fallas**. Falta la revisión manual en el A34.
+JVM **420 pruebas, 0 fallas**. **Verificado en el A34** (03-12-2026): en diciembre, la CMR
+y «Todas» muestran «Proyección de fijos» con base noviembre **$34.432** repetido en dic,
+ene y feb; coincide con las categorías FIJO de noviembre de la CMR (Servicios básicos
+$23.432 + Suscripciones $11.000); en noviembre y enero la tarjeta no aparece.
 
 **Aceptación:** en el mes actual, Reportes muestra una tarjeta con la base del último mes
 cerrado y el mismo monto estimado para los 3 meses siguientes; solo suma fijos FIJO
 confirmados, sin cuotas, traspasos ni pendientes; respeta la cuenta elegida; en otros meses
-no aparece; tests JVM verdes y revisión manual.
+no aparece; tests JVM verdes y revisión manual en el A34 hecha.
 
 ## Backlog (no iniciar sin pedido)
 
@@ -234,7 +242,8 @@ no aparece; tests JVM verdes y revisión manual.
 
 ## Dependencias
 
-- R0, R1.5, R2, R3 y R4 están cerrados en código; solo esperan verificación en el A34.
+- R0, R1.5, R2, R3 y R4 están cerrados en código y **verificados en el A34**
+  (03-12-2026).
 - R1 sigue pendiente en el A34 (captura real): puede cambiar los números de 9.5b/9.6, no
   la fórmula de 9.4.
 - R4 depende de R3 y ya está cerrado en código.

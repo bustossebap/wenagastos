@@ -25,7 +25,8 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   Inicio ni el pareo. Smoke en `emulator-5554` (02-12-2026): buscar `lider` y `12.340`
   recorta lista, conteo y subtotales; «Sin categoría» muestra el traspaso de $415.773;
   `zzz` da «Sin resultados» con «Limpiar filtros»; cambiar de mes devuelve la categoría
-  a «Todas». Falta solo repetir con el traspaso de $752.941 en la base del A34.
+  a «Todas». **Verificado en el A34** (03-12-2026): buscar `752.941` en noviembre de 2026
+  devuelve el traspaso sin pareja «Traspaso Internet de Cuent…», +$752.941.
 - **La base del A34** se reconstruyó tras el borrado del 26-11-2026: el 27-11 quedaron
   importados 1483, 7888, la MC Platinum, la CMR y **Falabella Cta. Cte. 8777** (`.xls`);
   **no queda ninguna cuenta sin saldo**. Se importa **por cuenta y del más viejo al más
@@ -40,16 +41,26 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   muestra saldo/deuda con una cuenta elegida y «Sin saldo» si no hay corte. «Todas» y los
   meses futuros no muestran línea; el buscador no lo altera. Smoke en `emulator-5554`
   (03-12-2026): *Saldo $840.634*, *Sin saldo* en octubre y en la tarjeta sin corte, *Deuda
-  $250.000* tras escribir la deuda de la MC Platinum. Falta verlo en el A34.
+  $250.000* tras escribir la deuda de la MC Platinum. **Verificado en el A34**
+  (03-12-2026): *Saldo $1.915* en la Cta. Cte. 1483 y *Deuda $1.147.430* en la MC Platinum
+  (noviembre); *Sin saldo* en Falabella 8777 (octubre, sin corte anterior); sin línea en
+  «Todas» ni en enero de 2027.
 - **R3 / 9.7 reportes por cuenta** cerrado en código: chips de cuenta bajo el mes (mismo
   `AccountChip` que Movimientos) que recortan hero, categorías, tendencia de 6 meses,
   desglose y cuotas con `Ledger.scope`; el presupuesto sigue siendo global y se rotula
-  «Presupuesto global · gasto de {cuenta}». “Todas” no cambia. Falta verlo en el A34.
+  «Presupuesto global · gasto de {cuenta}». “Todas” no cambia. **Verificado en el A34**
+  (03-12-2026): elegir la CMR recorta hero, categorías, tendencia y cuotas (la tarjeta baja
+  de $390.744 a $212.915), rotula «Presupuesto global · gasto de Falabella CMR» y la
+  cuenta elegida sobrevive al cambio de mes.
 - **R4 / 9.8 proyección de fijos** cerrado en código: `Spending.recurringFixed` suma los
   débitos confirmados, sin cuota ni traspaso, de categorías FIJO activas del último mes
   cerrado; `Reports.fixedProjection` repite ese monto en el mes actual y los dos siguientes.
   La tarjeta «Proyección de fijos» aparece solo en el mes actual, respeta el filtro de
-  cuenta y no cambia 9.5b (fijo = cuota) ni la tendencia. Falta verlo en el A34.
+  cuenta y no cambia 9.5b (fijo = cuota) ni la tendencia. **Verificado en el A34**
+  (03-12-2026): en diciembre la CMR y «Todas» muestran base noviembre **$34.432** repetido
+  en dic/ene/feb; ese monto es la suma de las categorías FIJO de noviembre de la CMR
+  (Servicios básicos $23.432 + Suscripciones $11.000); la tarjeta desaparece en noviembre
+  y en enero de 2027.
 
 ## Último verificado
 - Suite completa (03-12-2026): **420 pruebas en la JVM, 0 fallas, 0 errores**
@@ -58,6 +69,10 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   `BalancesUiStateTest`, `MovementSearchTest`, `BalanceAtTest`, `BalanceTextTest`,
   `ReportsScopeTest`, `ReportsProjectionTest` y la validación de cuota compartida en
   `InstallmentsTest`.
+- **Roadmap R1.5/R2/R3/R4 verificado en el A34** (03-12-2026): buscador con el traspaso de
+  $752.941; saldo/deuda por cuenta y «Sin saldo»; chips, alcance y presupuesto rotulado en
+  *Reportes*; tarjeta «Proyección de fijos» solo en el mes actual. Detalle en cada punto de
+  *Ahora*.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
   **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
   artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y
@@ -155,13 +170,8 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
    el aviso de la barra. Ahí mismo, el paso que falta de *Borrar movimientos*: respaldo
    primero y, con la tarjeta Santander, el saldo vuelve al cierre de la cartola y las
    otras cuentas quedan iguales.
-3. R2 está cerrado en código: verificar en el A34 el saldo por cuenta, la tarjeta como
-   deuda y «Sin saldo» cuando no hay corte anterior (receta en `docs/pruebas.md`).
-4. R3 está cerrado en código: verificar en el A34 los chips de cuenta de *Reportes* y que
-   «Todas» siga igual (receta en `docs/pruebas.md`).
-5. R4 está cerrado en código: verificar en el A34 la tarjeta «Proyección de fijos» del mes
-   actual, su base del mes anterior y que desaparezca al cambiar de mes (receta en
-   `docs/pruebas.md`).
+R1.5, R2, R3 y R4 quedaron **verificados en el A34** el 03-12-2026; lo que resta del
+roadmap es la captura real de R1 (pasos 1 y 2).
 
 ## Archivos calientes (solo si la tarea es de esta fase)
 - `ui/balances/`: `BalancesViewModel.kt`, `BalancesSummaryCard.kt`,
