@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,11 +17,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,9 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
+import cl.wenasea.wenagastos.domain.CategoryFilter
 import cl.wenasea.wenagastos.domain.Dates
 import cl.wenasea.wenagastos.domain.Ledger
 import cl.wenasea.wenagastos.domain.Money
+import cl.wenasea.wenagastos.domain.MovementSearch
 import cl.wenasea.wenagastos.domain.Reports
 import cl.wenasea.wenagastos.ui.common.AddMovementButton
 import cl.wenasea.wenagastos.ui.common.BankLogo
@@ -47,6 +58,7 @@ import cl.wenasea.wenagastos.ui.common.plural
 import cl.wenasea.wenagastos.ui.home.colorFor
 import cl.wenasea.wenagastos.ui.home.emojiFor
 import cl.wenasea.wenagastos.ui.home.subtitleFor
+import cl.wenasea.wenagastos.ui.home.titleFor
 import cl.wenasea.wenagastos.ui.ledger.LedgerViewModel
 import java.time.YearMonth
 
@@ -65,16 +77,55 @@ fun MovementsScreen(
         viewModel(factory = VmFactories.ledger(container, initialMonth, initialAccountId))
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val grouped = remember(state.transactions) {
-        state.transactions.groupBy { Dates.toLocalDate(it.occurredAt) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var categoryKey by rememberSaveable { mutableStateOf(CATEGORY_ALL_KEY) }
+
+    // Las opciones son las categorías que aparecen en el mes/alcance, más «Sin categoría»: el
+    // selector no ofrece una categoría que no tendría resultados.
+    val categoryChoices = remember(state.categories, state.transactions) {
+        val used = state.transactions.mapNotNull { it.categoryId }.toSet()
+        buildList {
+            add(CategoryChoice(CATEGORY_ALL_KEY, "Todas"))
+            add(CategoryChoice(CATEGORY_UNCATEGORIZED_KEY, "Sin categoría"))
+            state.categories.values
+                .filter { it.id in used }
+                .forEach { category ->
+                    add(
+                        CategoryChoice(
+                            key = "$CATEGORY_ID_PREFIX${category.id}",
+                            label = "${category.emoji} ${category.name}",
+                        ),
+                    )
+                }
+        }
+    }
+
+    // Si el mes o la cuenta dejan fuera la categoría elegida, se vuelve a «Todas» en vez de
+    // mostrar una lista vacía que parece un error.
+    LaunchedEffect(categoryChoices) {
+        if (categoryChoices.none { it.key == categoryKey }) {
+            categoryKey = CATEGORY_ALL_KEY
+        }
+    }
+
+    val categoryFilter = remember(categoryKey) { categoryFilterOf(categoryKey) }
+    val filtered = remember(state.transactions, query, categoryFilter) {
+        MovementSearch.filter(state.transactions, query, categoryFilter)
+    }
+    val filtersActive = query.isNotBlank() || categoryFilter != CategoryFilter.All
+
+    val grouped = remember(filtered) {
+        filtered.groupBy { Dates.toLocalDate(it.occurredAt) }
     }
     // Las cuentas del filtro, en el orden del cálculo: las archivadas no se ofrecen.
     val filterAccounts = remember(state.accounts) { Ledger.selectable(state.accounts.values) }
     // El subtotal del encabezado sólo aparece si hay algo que sumar: "$0" en cada día que sólo
-    // tuvo abonos se lee como un error.
+    // tuvo abonos se lee como un error. Al buscar, el total es el de lo filtrado.
+    val filteredExpenses = remember(filtered) { Reports.expenses(filtered) }
+    val filteredIncome = remember(filtered) { Reports.income(filtered) }
     val expensesLabel = when {
-        state.expenses > 0 -> "Gastos ${Money.format(state.expenses)}"
-        state.income > 0 -> "Ingresos ${Money.format(state.income)}"
+        filteredExpenses > 0 -> "Gastos ${Money.format(filteredExpenses)}"
+        filteredIncome > 0 -> "Ingresos ${Money.format(filteredIncome)}"
         else -> ""
     }
 
@@ -145,6 +196,38 @@ fun MovementsScreen(
         }
 
         item {
+            Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it.take(60) },
+                    label = { Text("Buscar") },
+                    placeholder = { Text("Nombre, nota o monto exacto") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            Text(
+                                text = "Limpiar",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { query = "" }
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                            )
+                        }
+                    },
+                )
+                CategoryDropdown(
+                    selectedLabel = categoryChoices.firstOrNull { it.key == categoryKey }?.label
+                        ?: "Todas",
+                    choices = categoryChoices,
+                    onSelect = { categoryKey = it.key },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+
+        item {
             Column {
                 Row(
                     modifier = Modifier
@@ -153,7 +236,7 @@ fun MovementsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = plural(state.transactions.size, "movimiento", "movimientos"),
+                        text = plural(filtered.size, "movimiento", "movimientos"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -171,15 +254,38 @@ fun MovementsScreen(
 
         if (grouped.isEmpty()) {
             item {
-                EmptyState(
-                    title = "Sin movimientos",
-                    hint = if (state.accountId != null) {
-                        "Esta cuenta no tuvo movimientos en ${Dates.monthLabel(state.month)}."
-                    } else {
-                        "Cuando agregues un gasto o llegue una notificación del banco, " +
-                            "aparecerá acá."
-                    },
-                )
+                if (filtersActive) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(
+                            title = "Sin resultados",
+                            hint = if (state.accountId != null) {
+                                "Esta cuenta no tiene coincidencias con el filtro en " +
+                                    "${Dates.monthLabel(state.month)}."
+                            } else {
+                                "Ningún movimiento de ${Dates.monthLabel(state.month)} " +
+                                    "coincide con el filtro."
+                            },
+                        )
+                        TextButton(
+                            onClick = {
+                                query = ""
+                                categoryKey = CATEGORY_ALL_KEY
+                            },
+                        ) {
+                            Text("Limpiar filtros")
+                        }
+                    }
+                } else {
+                    EmptyState(
+                        title = "Sin movimientos",
+                        hint = if (state.accountId != null) {
+                            "Esta cuenta no tuvo movimientos en ${Dates.monthLabel(state.month)}."
+                        } else {
+                            "Cuando agregues un gasto o llegue una notificación del banco, " +
+                                "aparecerá acá."
+                        },
+                    )
+                }
             }
         } else {
             grouped.forEach { (date, dayTransactions) ->
@@ -283,6 +389,75 @@ private fun AccountChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+private const val CATEGORY_ALL_KEY = "all"
+private const val CATEGORY_UNCATEGORIZED_KEY = "uncategorized"
+private const val CATEGORY_ID_PREFIX = "id:"
+
+/** Una opción del selector de categoría. La clave se guarda en `rememberSaveable`. */
+private data class CategoryChoice(val key: String, val label: String)
+
+private fun categoryFilterOf(key: String): CategoryFilter = when {
+    key == CATEGORY_ALL_KEY -> CategoryFilter.All
+    key == CATEGORY_UNCATEGORIZED_KEY -> CategoryFilter.Uncategorized
+    else -> key.removePrefix(CATEGORY_ID_PREFIX)
+        .toLongOrNull()
+        ?.let { CategoryFilter.One(it) }
+        ?: CategoryFilter.All
+}
+
+/**
+ * Selector compacto de categoría: el mismo bloque-tecla de los filtros, con un menú desplegable.
+ * No se usa `FilterChip` porque la fila de categorías presentes puede ser larga y el menú se lee
+ * mejor en vertical.
+ */
+@Composable
+private fun CategoryDropdown(
+    selectedLabel: String,
+    choices: List<CategoryChoice>,
+    onSelect: (CategoryChoice) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(5.dp)
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 36.dp)
+                .clip(shape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .clickable { expanded = true }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "Categoría: $selectedLabel",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "▾",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.label) },
+                    onClick = {
+                        onSelect(choice)
+                        expanded = false
+                    },
+                )
+            }
+        }
     }
 }
 
