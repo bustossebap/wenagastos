@@ -1,8 +1,8 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.6.1` / `versionCode 7` en `app/build.gradle.kts`: **no se han bumpeado a
-propósito**; la decisión y la firma se toman antes del release.
+`versionName 0.7.0` / `versionCode 8` en `app/build.gradle.kts`. La firma ya está
+cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
 
@@ -85,9 +85,10 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   9.5b, 9.3 y el pago de tarjeta del 9.6. El borrado con respaldo pasó al backlog manual
   de `docs/roadmap.md`. Detalle en cada punto de *Ahora*.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
-  **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
-  artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y
-  repetir la verificación en el A34.
+  **9,2 MB** contra ~18 MB del debug. `signingConfig` lee `keystore.properties`; como ese
+  archivo todavía no existe, el artefacto es `app-release-unsigned.apk`. El lint bajó a
+  **0 errores y 25 warnings** al cerrar `StaticFieldLeak`, `DataExtractionRules` y
+  `AppBundleLocaleChanges`. Falta crear el keystore, firmar y verificar en el A34.
 - El `.xls` de Falabella 8777, **importado en el A34** (27-11-2026): *«Anoté 20
   movimientos…»*, cierre **$840.634** al 26-11; la cuenta pesa **$819.634** porque
   después entró un cargo de $21.000 del 27. El pago CMR se lee

@@ -11,10 +11,11 @@ que leer documentos completos ni la auditoría histórica.
 
 - Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
   `origin/main`.
-- Suite JVM: **420 pruebas, 0 fallas** (cierre de R4). Lint: **0 errores, 28 warnings**
-  (de la auditoría; no se repitió después).
-- Release minificado (R8 + `shrinkResources`, 9,1 MB) pero **unsigned**: todavía no se
-  firma ni se instala tal cual.
+- Suite JVM: **420 pruebas, 0 fallas**. Lint: **0 errores, 25 warnings** (03-12-2026;
+  los tres del release —`StaticFieldLeak`, `DataExtractionRules` y `AppBundleLocaleChanges`—
+  ya están cerrados).
+- Release minificado (R8 + `shrinkResources`, 9,2 MB) y **unsigned**: el `signingConfig`
+  ya lee `keystore.properties`, pero el keystore todavía no existe.
 - Smoke visual aprobado en el emulador `wena36`, con importación `.xls` real y temas
   claro/oscuro.
 - No rehacer los lotes 0–6 de la auditoría: el código ya los tiene.
@@ -64,7 +65,8 @@ de ruta canónica:
 - **D8** `README.md`: se quitaron los conteos históricos; el actual es 378 y vive en
   `docs/estado.md` y `docs/pruebas.md`.
 - **D9** `docs/estado.md`: `versionCode 7` / `versionName 0.6.1` se dejan como están a
-  propósito; bump y firma se deciden en el release.
+  propósito; bump y firma se deciden en el release. **Superado:** el release fijó
+  `0.7.0` / `8`.
 - **D10** `README.md`: `## Siguiente` se recortó a un resumen con enlace a este archivo.
 - **D11** `docs/fases.md`: la Fase 8.2 queda anotada como superada por la 8.6.
 
@@ -244,9 +246,9 @@ no aparece; tests JVM verdes y revisión manual en el A34 hecha.
 - **7.1:** notificación local unos días antes del `paymentDay`.
 - **5.2:** captura por SMS, solo si se confirma que el banco manda SMS de movimientos
   (Banco Falabella no los manda).
-- **Release:** decidir `versionCode` / `versionName` (hoy 7 / 0.6.1), firmar el APK/AAB,
-  verificar la release en el A34, locale split (`AppBundleLocaleChanges`),
-  `DataExtractionRules` y el `StaticFieldLeak` de `SettingsViewModel`.
+- **Release (en curso):** versión, locale split, `DataExtractionRules` y `StaticFieldLeak`
+  ya están hechos (`0.7.0` / `8`). Falta crear el keystore y `keystore.properties`,
+  firmar el APK/AAB y verificar la release en el A34.
 - **ABI splits / tamaño del APK**, solo si se distribuye a más dispositivos.
 - **Auditoría opcional:** 3C tokenizer PDF, 4B dividir pantallas, E12 campos persistidos.
 - **`.kilo/`:** commitear o ignorar; no afecta el roadmap.
