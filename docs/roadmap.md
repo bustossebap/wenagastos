@@ -300,6 +300,15 @@ rasgado del bloque de marca se mueve en una vuelta de 26 s.
 **Verificado:** 432 pruebas, lint 0 errores/25 warnings, y las pantallas revisadas en el A34
 con la 0.7.3.
 
+**0.7.4 (ajustes sobre lo anterior):** el texto negro del modo oscuro era
+`Scaffold(containerColor = Transparent)` sin `contentColor`: Material caía en negro. Se fijó
+`onBackground`. La noche pasó de la familia azul a verdes profundos (`Noche`, `NocheCapa1..4`,
+`MarinoAlto`), con `ContrastTest` recalculado. La onda del bloque va a 9 s con el doble de
+amplitud y el degradé se pinta en un `Box` raíz con tres paradas. Ajustes: «Tus Categorías»,
+«Cuentas Bancarias» y las teclas **−**/**+** en «Cuentas (N)». «Por revisar» queda accesible
+aunque no haya pendientes. `-PemptyAccounts=true` compila un APK sin cuentas sembradas para
+compartir.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

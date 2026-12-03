@@ -1,5 +1,6 @@
 package cl.wenasea.wenagastos.data
 
+import cl.wenasea.wenagastos.BuildConfig
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.CategoryEntity
@@ -16,7 +17,9 @@ import cl.wenasea.wenagastos.data.repo.CategoryRepository
 object Seeder {
 
     suspend fun seedIfEmpty(accounts: AccountRepository, categories: CategoryRepository) {
-        if (accounts.count() == 0) accounts.addAll(defaultAccounts())
+        // Con `-PemptyAccounts=true` el APK sale sin cuentas: las cuentas son de quien usa la app,
+        // no un dato de fábrica. Las categorías sí son parte del catálogo.
+        if (BuildConfig.SEED_ACCOUNTS && accounts.count() == 0) accounts.addAll(defaultAccounts())
         if (categories.count() == 0) categories.addAll(defaultCategories())
     }
 

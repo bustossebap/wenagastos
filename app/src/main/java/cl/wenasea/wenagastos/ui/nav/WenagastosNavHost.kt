@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -147,8 +148,19 @@ fun WenagastosNavHost() {
         }
     }
 
+    // El papel baja de tono hacia el fondo: un plano distinto detrás de las tarjetas, sin sombras.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(listOf(paleta.papel, paleta.fondo, paleta.papelHondo)),
+            ),
+    ) {
     Scaffold(
+        // Transparente para que se vea el degradé del Box, pero con el color de texto explícito:
+        // `contentColorFor(Transparent)` no encuentra rol y Material cae en negro.
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             if (showChrome) {
                 WenaNavBar(currentRoute = currentRoute, onSelect = { route -> openTab(route) })
@@ -158,13 +170,7 @@ fun WenagastosNavHost() {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            // El papel no es un color plano: baja un peldaño hacia el fondo, para que las tarjetas
-            // se despeguen sin sombras.
-            modifier = Modifier
-                .padding(innerPadding)
-                .background(
-                    Brush.verticalGradient(listOf(paleta.fondo, paleta.papelHondo)),
-                ),
+            modifier = Modifier.padding(innerPadding),
         ) {
             composable(Routes.HOME) {
                 DashboardScreen(
@@ -260,6 +266,7 @@ fun WenagastosNavHost() {
                 )
             }
         }
+    }
     }
 }
 

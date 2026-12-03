@@ -48,6 +48,9 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var editTarget by remember { mutableStateOf<AccountEditTarget?>(null) }
+    // La tecla menos abre la lista de cuentas: elegir una la archiva o la borra, según tenga
+    // movimientos (lo decide el repositorio).
+    var askRemoveAccount by remember { mutableStateOf(false) }
 
     // Guardar, archivar y borrar avisan por `saved`: acá se cierra el diálogo.
     LaunchedEffect(state.saved) {
@@ -93,11 +96,26 @@ fun SettingsScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(
-                        title = "Cuentas (${state.accounts.size})",
-                        actionLabel = "Agregar",
-                        onAction = { editTarget = AccountEditTarget(account = null) },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Cuentas (${state.accounts.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { askRemoveAccount = true },
+                            enabled = state.accounts.isNotEmpty(),
+                        ) {
+                            Text("−", style = MaterialTheme.typography.headlineSmall)
+                        }
+                        TextButton(onClick = { editTarget = AccountEditTarget(account = null) }) {
+                            Text("+", style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
                     Text(
                         text = "Ojo: si usas tarjeta de débito incluye esos datos en la cuenta " +
                             "bancaria correspondiente.",
@@ -108,7 +126,7 @@ fun SettingsScreen(
                     val bankAccounts = state.accounts.filter { it.kind != AccountKind.CREDIT }
                     val creditCards = state.accounts.filter { it.kind == AccountKind.CREDIT }
                     if (bankAccounts.isNotEmpty()) {
-                        GroupLabel(text = "Cuentas Corrientes/Vista")
+                        GroupLabel(text = "Cuentas Bancarias")
                     }
                     bankAccounts.forEach { account ->
                         AccountRow(
@@ -132,7 +150,7 @@ fun SettingsScreen(
         }
 
         item {
-            GroupTitle(text = "Categorías")
+            GroupTitle(text = "Tus Categorías")
         }
 
         item {
@@ -206,6 +224,31 @@ fun SettingsScreen(
         item {
             ThemeCard()
         }
+    }
+
+    if (askRemoveAccount) {
+        AlertDialog(
+            onDismissRequest = { askRemoveAccount = false },
+            title = { Text("¿Qué cuenta quieres eliminar?") },
+            text = {
+                Column {
+                    state.accounts.forEach { account ->
+                        TextButton(
+                            onClick = {
+                                askRemoveAccount = false
+                                viewModel.removeAccount(account)
+                            },
+                        ) {
+                            Text(account.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { askRemoveAccount = false }) { Text("Cancelar") }
+            },
+        )
     }
 
     editTarget?.let { target ->

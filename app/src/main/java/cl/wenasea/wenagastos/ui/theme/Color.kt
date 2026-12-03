@@ -38,7 +38,7 @@ val CremaTope = Color(0xFFE2DDC6)  // gris secundario encima: 6,55:1
 val PenumbraClara = Color(0xFF4B4A3F)  // 7,79:1 crema · 7,05:1 tarjeta · 6,55:1 tope
 val PenumbraNoche = Color(0xFFC9C6B4)  // 9,56:1 noche · 7,31:1 capa 3 · 6,35:1 capa 4
 val BordeClaro = Color(0xFF8A8674)
-val BordeNoche = Color(0xFF75778F)
+val BordeNoche = Color(0xFF6F8A78)
 
 // --- Acentos entintados: la misma familia, oscurecida hasta pasar AA sobre crema y sobre las
 // tarjetas de papel (CremaHonda #E9E5CE es el plano más oscuro donde va texto) ---
@@ -57,15 +57,14 @@ val TerracotaNoche = Color(0xFFEE9A82) // 4,98:1 capa 4, 5,73:1 capa 3, 7,50:1 n
 // sigue leyéndose como salvia.
 val SalviaNoche = Color(0xFF8FC9AE) // 5,79:1 capa 4, 6,66:1 capa 3, 8,71:1 noche
 
-// El marino del héroe en modo oscuro: un peldaño por encima de NocheCapa4, porque si no el bloque
-// se confunde con las tarjetas (Marino #383A5B y Capa4 #363A5E tienen la misma luminancia).
-// Crema encima = 6.93:1; trigo encima = 5.16:1.
-val MarinoAlto = Color(0xFF4A4E78)
+// El bloque de marca en modo oscuro: un verde profundo, un peldaño por encima de la capa más clara,
+// porque si no se confunde con las tarjetas. Crema encima pasa AA con holgura.
+val MarinoAlto = Color(0xFF3C5347)
 
-// --- Noche: el modo oscuro que el manual no trae, deducido de la familia del marino ---
-val NocheHueco = Color(0xFF14161F)
-val NocheCapa1 = Color(0xFF191B29)
-val Noche = Color(0xFF1C1E30)          // crema encima = 14.34:1
-val NocheCapa2 = Color(0xFF262943)     // trigo encima = 9.25:1
-val NocheCapa3 = Color(0xFF2E3150)
-val NocheCapa4 = Color(0xFF363A5E)
+// --- Noche: el modo oscuro que el manual no trae, en la familia del verde ---
+val NocheHueco = Color(0xFF101613)
+val NocheCapa1 = Color(0xFF151D18)
+val Noche = Color(0xFF17211B)          // crema encima = 14:1
+val NocheCapa2 = Color(0xFF1E2A23)
+val NocheCapa3 = Color(0xFF26332C)
+val NocheCapa4 = Color(0xFF2E3D34)

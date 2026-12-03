@@ -25,9 +25,15 @@ android {
         applicationId = "cl.wenasea.wenagastos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.7.3"
+        versionCode = 12
+        versionName = "0.7.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // `-PemptyAccounts=true` deja el APK sin las cuentas del autor: sirve para compartirlo.
+        buildConfigField(
+            "boolean",
+            "SEED_ACCOUNTS",
+            (project.findProperty("emptyAccounts") != "true").toString(),
+        )
     }
 
     signingConfigs {
@@ -69,6 +75,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

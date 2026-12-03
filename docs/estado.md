@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.3` / `versionCode 11` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.4` / `versionCode 12` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Ajustes de diseño 0.7.4** (03-12-2026): el modo oscuro estrena noche verde y arregla el
+  texto negro —era el `Scaffold` transparente sin `contentColor`—. La onda del bloque va a
+  9 s y el fondo tiene degradé real. «Por revisar» se alcanza aunque no haya pendientes y
+  «Cuentas (N)» usa teclas **−**/**+**. `-PemptyAccounts=true` deja un APK sin cuentas para
+  compartir.
 - **Diseño 0.7.3** (03-12-2026): Ajustes en tres grupos (*Tus Datos Bancarios*,
   *Categorías*, *Aplicación*); el editor abre con «Movimiento» —Gasto · Ingreso · Traspaso—
   y «Tipo» solo en un gasto; la fecha es una tecla con el día grande. La revisión en lote

@@ -65,13 +65,13 @@ fun HeroBlock(
     // contraste, así que ahí va pleno.
     val opacidad = if (enVerde) 1f else 0.8f
     val rasgado = 7.dp
-    // Una vuelta cada 26 segundos: se mueve, pero hay que mirarlo para notarlo.
+    // Una vuelta cada 9 segundos: se mueve lo justo para notarse sin distraer.
     val vaiven = rememberInfiniteTransition(label = "rasgado")
     val fase by vaiven.animateFloat(
         initialValue = 0f,
         targetValue = (2 * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 26_000, easing = LinearEasing),
+            animation = tween(durationMillis = 9_000, easing = LinearEasing),
         ),
         label = "fase",
     )
@@ -177,7 +177,7 @@ fun TornTopEdge(
     ) {
         val pasos = PerfilRasgado.size - 1
         val ancho = size.width / pasos
-        val vaiven = size.height * 0.4f
+        val vaiven = size.height * 0.8f
         val path = Path().apply {
             moveTo(0f, 0f)
             lineTo(size.width, 0f)

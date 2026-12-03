@@ -109,8 +109,9 @@ class ContrastTest {
     fun `la formula reproduce los valores del manual`() {
         assertEquals(11.02, ratio(Tinta, Crema), 0.01)
         assertEquals(9.52, ratio(Marino, Crema), 0.01)
-        assertEquals(5.57, ratio(Terracota, Noche), 0.01)
-        assertEquals(4.26, ratio(Color(0xFFE58A70), NocheCapa4), 0.01)
+        // Recalculados cuando la noche pasó de la familia azul a la verde (0.7.4).
+        assertEquals(5.61, ratio(Terracota, Noche), 0.01)
+        assertEquals(4.47, ratio(Color(0xFFE58A70), NocheCapa4), 0.01)
     }
 
     private data class Par(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -154,6 +155,11 @@ fun DashboardScreen(
                         )
                     }
                 }
+            }
+        } else {
+            // La pantalla sigue siendo alcanzable sin pendientes: sirve para entender qué es.
+            item {
+                TextButton(onClick = onOpenReview) { Text("Por revisar · nada pendiente") }
             }
         }
 
