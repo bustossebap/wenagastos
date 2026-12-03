@@ -175,7 +175,8 @@ Los cuatro gestos que hacen reconocible la app sin el logo del manual:
    levemente irregular) y el tab activo de la barra de navegación se marca con una tecla pisada, no
    con el pill de Material. Desde la etapa 5 lo que se toca también es tecla: `WenaButton` y
    `WenaChip` (`ui/common/Keys.kt`) reemplazan la píldora de `Button` y el chip rosado de Material
-   por un bloque de 5 dp de radio —apagado con borde, pisado con `primary`—, y el FAB bajó de los
+   por un bloque de 5 dp de radio —apagado con borde, pisado con `primary`, o hueco con borde fino
+   cuando es la acción secundaria de un par (`outlineColor`)—, y el FAB bajó de los
    16 dp que trae Material 3 a los 12 dp de la escala. La etapa 6 sumó `WenaSwitch`: la píldora de
    32 dp del interruptor es ahora una pista de 44 × 26 dp con radio de 3 dp y un pulgar cuadrado,
    dibujada a mano pero con `Modifier.toggleable` y `Role.Switch` debajo para que el lector de

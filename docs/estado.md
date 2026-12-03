@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.0` / `versionCode 8` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.1` / `versionCode 9` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,12 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Ajustes reorganizado (0.7.1)** (03-12-2026): «Documentos de cuenta» pasó a «Añadir
+  historial financiero» con dos teclas —«Importar documento» y «Borrar documento»—, y esa
+  sección más «Cuentas» viven bajo «Tus Datos Bancarios». «Cuentas» se parte en *Cuentas
+  Corrientes/Vista* y *Tarjetas de Crédito*; `SAVINGS` se rotula «Cuenta vista» (MercadoPago)
+  y en *Inicio* «Efectivo» pasó a «Cuentas Bancarias». «Borrar documento» saca una
+  importación entera —movimientos y cierre—, incluidas las filas corregidas a mano.
 - **R1 cerrado: captura y diagnóstico verificados en el A34** (03-12-2026): la promo de
   Black Friday de MercadoPago del 30-11 (`Point Smart 2 a $39.900 con 60% OFF`) ya no está
   en la cartola (buscar «Black Friday» en noviembre da 0 resultados) y el APK actual la

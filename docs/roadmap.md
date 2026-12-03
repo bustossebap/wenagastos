@@ -11,7 +11,7 @@ que leer documentos completos ni la auditoría histórica.
 
 - Auditoría de overengineering cerrada y commiteada: `19eb56b` en `main`, al día con
   `origin/main`.
-- Suite JVM: **420 pruebas, 0 fallas**. Lint: **0 errores, 25 warnings** (03-12-2026;
+- Suite JVM: **423 pruebas, 0 fallas**. Lint: **0 errores, 25 warnings** (03-12-2026;
   los tres del release —`StaticFieldLeak`, `DataExtractionRules` y `AppBundleLocaleChanges`—
   ya están cerrados).
 - Release minificado (R8 + `shrinkResources`, 9,2 MB) y **unsigned**: el `signingConfig`
@@ -235,6 +235,29 @@ $23.432 + Suscripciones $11.000); en noviembre y enero la tarjeta no aparece.
 cerrado y el mismo monto estimado para los 3 meses siguientes; solo suma fijos FIJO
 confirmados, sin cuotas, traspasos ni pendientes; respeta la cuenta elegida; en otros meses
 no aparece; tests JVM verdes y revisión manual en el A34 hecha.
+
+### R5 — Ajustes: datos bancarios y borrado de documentos (hecho)
+
+**Contexto mínimo:** `ui/settings/SettingsScreen.kt`, `ui/settings/StatementsCard.kt`,
+`ui/common/Keys.kt` (`WenaButton`), `data/repo/StatementImportRepository.kt`.
+
+**Decisiones:** «Documentos de cuenta» pasa a «Añadir historial financiero» con dos teclas
+—«Importar documento» y «Borrar documento»—, y esa sección junto con «Cuentas» viven bajo
+«Tus Datos Bancarios». «Cuentas» se parte en «Cuentas Corrientes/Vista» y «Tarjetas de
+Crédito»: todo lo que no es `CREDIT` va al primer grupo, así ninguna cuenta desaparece del
+listado. `SAVINGS` se rotula «Cuenta vista» —MercadoPago actúa como cuenta vista y su
+rendimiento no se modela— y en Inicio el título «Efectivo» pasa a «Cuentas Bancarias».
+
+**Borrar documento:** por importación, sin migración. Una importación no se guarda como tal:
+se reconoce por el instante en que escribió sus filas (`source = 'CSV'`, ventana de 60 s),
+igual que `undoLast`. A diferencia de «deshacer», **se lleva también lo que el usuario
+corrigió después** y olvida el corte `CARTOLA` de esa ventana.
+
+**Verificado:** `StatementImportRepositoryTest` suma el listado —dos documentos distintos—,
+el borrado con filas editadas y que no toca la importación anterior; suite JVM **423
+pruebas, 0 fallas**; lint 0 errores, 25 warnings. Revisado en `emulator-5554` con la 0.7.1
+firmada: secciones, grupos y botones, y *Inicio* con «Cuentas Bancarias». Pendiente verlo en
+el A34 y borrar una importación real.
 
 ## Backlog (no iniciar sin pedido)
 
