@@ -20,6 +20,12 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 - Cerradas en código: **9.6, segunda mitad** (las dos patas del traspaso) y **9.5b** (el
   desglose fijo / variable / ahorro en *Saldos* y en *Reportes*), sin verificar en el
   A34.
+- **R1.5 buscador de Movimientos** cerrado: `domain/MovementSearch.kt` y la pantalla
+  filtran por nombre, nota, monto exacto y categoría sobre el mes ya cargado, sin tocar
+  Inicio ni el pareo. Smoke en `emulator-5554` (02-12-2026): buscar `lider` y `12.340`
+  recorta lista, conteo y subtotales; «Sin categoría» muestra el traspaso de $415.773;
+  `zzz` da «Sin resultados» con «Limpiar filtros»; cambiar de mes devuelve la categoría
+  a «Todas». Falta solo repetir con el traspaso de $752.941 en la base del A34.
 - **La base del A34** se reconstruyó tras el borrado del 26-11-2026: el 27-11 quedaron
   importados 1483, 7888, la MC Platinum, la CMR y **Falabella Cta. Cte. 8777** (`.xls`);
   **no queda ninguna cuenta sin saldo**. Se importa **por cuenta y del más viejo al más
@@ -35,10 +41,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   crédito y qué pasa con «Todas».
 
 ## Último verificado
-- Suite completa (02-12-2026): **378 pruebas en la JVM, 0 fallas, 0 errores**
-  (`:app:testDebugUnitTest` con JDK 21, 39 clases). Sin `JAVA_HOME` al JDK 21 la corrida
+- Suite completa (02-12-2026): **397 pruebas en la JVM, 0 fallas, 0 errores**
+  (`:app:testDebugUnitTest` con JDK 21, 40 clases). Sin `JAVA_HOME` al JDK 21 la corrida
   ni configura: el `java` del sistema es 8. Incluye `XlsTest`, `SpendingTest`,
-  `BalancesUiStateTest` y la validación de cuota compartida en `InstallmentsTest`.
+  `BalancesUiStateTest`, `MovementSearchTest` y la validación de cuota compartida en
+  `InstallmentsTest`.
 - La **release sale minificada** (R8 + `shrinkResources`, con los *keep* de los enums):
   **9,1 MB** contra ~18 MB del debug. **No está firmada**: no hay `signingConfig` y el
   artefacto es `app-release-unsigned.apk`. Antes de distribuir hay que firmarla y

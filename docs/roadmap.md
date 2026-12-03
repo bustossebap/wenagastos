@@ -36,7 +36,7 @@ borra la copia.
 
 - Leer solo el bloque de la tarea asignada; no cargar la auditoría ni `docs/fases.md`
   completos.
-- No mezclar tareas: documentación, A34, 9.4, 9.7 y 9.8 son sesiones distintas.
+- No mezclar tareas: documentación, A34, R1.5, 9.4, 9.7 y 9.8 son sesiones distintas.
 - Antes de tocar código, correr `./gradlew :app:testDebugUnitTest` con JDK 21. Si Gradle
   responde `UP-TO-DATE` tras una edición: `./gradlew --stop && ./gradlew ... --no-daemon`.
 - No commitear `.kilo/` ni planes de sesión.
@@ -93,6 +93,25 @@ un fallo reproducible.
 
 **Aceptación:** captura real sin falsos positivos conocidos; 9.6, 9.5b y 9.3
 verificados; borrado probado con respaldo. Si no hay teléfono, detenerse y reportar.
+
+### R1.5 — Buscador de Movimientos (hecho)
+
+**Contexto mínimo:** `ui/movements/MovementsScreen.kt`, `domain/MovementSearch.kt`,
+`domain/TextNorm.kt`, `domain/Reports.kt`.
+
+**Decisiones:** solo el mes y la cuenta ya seleccionados; texto en `merchantRaw` y `notes` sin
+tildes ni mayúsculas; un monto puro compara el número exacto (`752.941` = `752941`, un parcial
+no coincide); una categoría o «Sin categoría» combinada con AND; los resultados usan sus propios
+conteos y totales. No se busca por cuenta ni por categoría: para eso están los filtros.
+
+**Alcance:** `MovementSearch` puro en `domain`; el texto y la categoría viven en
+`MovementsScreen` con `rememberSaveable`. No se toca `LedgerViewModel`, Inicio, el pareo de
+traspasos ni el esquema.
+
+**Aceptación:** el buscador recorta la lista, el conteo, el encabezado y los subtotales diarios;
+el vacío filtrado ofrece «Limpiar filtros». `MovementSearchTest` cubre texto, monto, categoría y
+orden. Smoke verificado en `emulator-5554` con texto, monto exacto, «Sin categoría», el vacío y el
+cambio de mes; falta solo repetir con el traspaso de $752.941 en la base del A34.
 
 ### R2 — 9.4: saldo corrido del mes
 
@@ -157,6 +176,7 @@ históricos; tests de cálculo.
 - R0 está cerrado; no depende de código.
 - R1 es puerta manual antes de R2: puede revelar diferencias en 9.5b/9.6 que cambian los
   números de 9.4.
+- R1.5 es independiente de R1: no usa teléfono ni captura, y puede ir antes de R2.
 - R2 necesita decisiones de alcance; R3 depende de 9.5b verificado; R4 depende de R3.
 - R0/R1 pueden ir en sesiones separadas; no mezclar con R2.
 
@@ -166,7 +186,7 @@ Las sesiones nuevas leen este archivo, no la auditoría. Para una tarea concreta
 
 ```text
 Trabaja en /Users/wenasea/Documents/GitHub/wenagastos.
-Lee docs/roadmap.md y ejecuta únicamente [R1|R2|R3|R4].
+Lee docs/roadmap.md y ejecuta únicamente [R1|R1.5|R2|R3|R4].
 No leas el informe de auditoría salvo que esta tarea lo indique.
 Contexto mínimo: [pegar el bloque de la tarea].
 No rehagas los lotes 0–6, no commitees .kilo/ y no avances a la tarea siguiente.
