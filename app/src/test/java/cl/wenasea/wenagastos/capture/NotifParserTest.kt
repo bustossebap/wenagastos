@@ -245,6 +245,20 @@ class NotifParserTest {
     }
 
     @Test
+    fun `rechaza la promo de black friday de mercadopago`() {
+        // El aviso real del 30-11-2026: se estaba anotando como gasto de $39.900.
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "com.mercadopago.wallet",
+                "Mercado Pago",
+                "Black Friday ⚡ Point Smart 2 a $39.900 con 60% OFF. " +
+                    "Compra tu máquina aquí 👈",
+            ),
+        )
+    }
+
+    @Test
     fun `una compra en una tienda de regalos sigue siendo un gasto`() {
         // El filtro busca «de regalo», no «regalo»: una tienda con ese nombre es plata que salió.
         val n = parsed(

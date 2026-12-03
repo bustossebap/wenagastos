@@ -58,6 +58,9 @@ object NotifParser {
         // (MercadoPago, 24-11-2026) entraba como gasto de $3.000. Se busca «de regalo» y no
         // «regalo» a secas: una compra en una tienda que se llame «Regalos» es un gasto real.
         Regex("""\bde\s+regalo\b""", RegexOption.IGNORE_CASE),
+        // Promo de Black Friday de MercadoPago (30-11-2026): «Point Smart 2 a $39.900 con
+        // 60% OFF. Compra tu máquina aquí» traía monto y se anotaba como gasto.
+        Regex(Regex.escape("Point Smart 2 a $39.900 con 60% OFF"), RegexOption.IGNORE_CASE),
         Regex("""\b(obten|obtene|obtienes)\s+\$""", RegexOption.IGNORE_CASE),
         Regex("""\bganaste\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcupon\b""", RegexOption.IGNORE_CASE),
