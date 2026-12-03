@@ -118,7 +118,9 @@ fun HeroBlock(
             }
         }
         TornTopEdge(
-            color = paleta.fondo,
+            // El primer tono del degradé, no el plano: el borde tiene que leerse como un recorte
+            // del bloque, no como una franja encima del papel.
+            color = paleta.papel,
             height = rasgado,
             progress = fase,
             modifier = Modifier.align(Alignment.TopCenter),

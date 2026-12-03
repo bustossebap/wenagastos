@@ -259,6 +259,48 @@ class NotifParserTest {
     }
 
     @Test
+    fun `rechaza promociones con monto en cualquier banco`() {
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "cl.santander.smartphone",
+                "Santander",
+                "¡Gana $4.000 de vuelta en tus compras! Válido hasta el 31 de diciembre.",
+            ),
+        )
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "cl.android",
+                "Banco Falabella",
+                "Tope de reintegro $5.000 en tus compras con CMR.",
+            ),
+        )
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "com.mercadopago.wallet",
+                "Mercado Pago",
+                "Cashback de $2.000 en tu próxima compra.",
+            ),
+        )
+    }
+
+    @Test
+    fun `una compra real con marketing al final sigue siendo un gasto`() {
+        // «puntos» y «participa» quedan fuera del filtro a propósito: los bancos los pegan al
+        // aviso de una compra real, y rechazarla perdería el gasto.
+        val n = parsed(
+            packageName = "cl.santander.smartphone",
+            title = "Compra con tarjeta",
+            text = "Compraste $12.500 en LIDER EXPRESS. Acumula puntos con tu tarjeta.",
+        )
+
+        assertEquals(12_500L, n.amount)
+        assertEquals("LIDER EXPRESS", n.merchant)
+    }
+
+    @Test
     fun `una compra en una tienda de regalos sigue siendo un gasto`() {
         // El filtro busca «de regalo», no «regalo»: una tienda con ese nombre es plata que salió.
         val n = parsed(

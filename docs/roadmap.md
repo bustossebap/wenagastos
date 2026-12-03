@@ -309,6 +309,11 @@ amplitud y el degradé se pinta en un `Box` raíz con tres paradas. Ajustes: «T
 aunque no haya pendientes. `-PemptyAccounts=true` compila un APK sin cuentas sembradas para
 compartir.
 
+**0.7.5:** el filtro de promociones de `NotifParser` suma las frases de cashback («de vuelta»,
+«cashback», «reintegro», «gana», «inscríbete», «válido hasta», «tope de reintegro») y sigue
+siendo global, no por banco. No se agregaron «puntos» ni «participa»: los bancos los pegan al
+aviso de una compra real. El borde rasgado del héroe usa el primer tono del degradé.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

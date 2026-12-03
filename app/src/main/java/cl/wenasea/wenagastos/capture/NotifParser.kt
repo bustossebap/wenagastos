@@ -64,6 +64,15 @@ object NotifParser {
         Regex("""\b(obten|obtene|obtienes)\s+\$""", RegexOption.IGNORE_CASE),
         Regex("""\bganaste\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcupon\b""", RegexOption.IGNORE_CASE),
+        // Promociones con monto que no usan ninguna de las palabras de arriba. Santander manda
+        // cosas como «¡Gana $4.000 de vuelta en tus compras!» y el monto se anotaba como gasto.
+        // Se buscan frases que no aparecen en un aviso de movimiento: un cargo no dice «de
+        // vuelta», «cashback» ni «reintegro», y «gana» no es un verbo de una transacción.
+        Regex("""\b(de\s+vuelta|cashback|reintegro)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(gana|ganan|ganemos)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(inscribete|inscríbete|suscribete)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bvalido\s+hasta\b""", RegexOption.IGNORE_CASE),
+        Regex("""\btope\s+(de|por)\s+(reintegro|descuento|cashback)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(tu\s+clave|clave\s+de\s+acceso)\b""", RegexOption.IGNORE_CASE),
     )
 
