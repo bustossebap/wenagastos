@@ -54,7 +54,20 @@ class WenagastosNotificationListener : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification) {
         val packageName = sbn.packageName ?: return
         val isMail = packageName == MailSource.PACKAGE
-        if (!isMail && BankSource.of(packageName) == null) return
+        if (!isMail && BankSource.of(packageName) == null) {
+            // Un aviso de una app que no escuchamos no deja fila en el diagnóstico. Se anota
+            // solo el paquete, el título y la hora para saber si un gasto faltante vino de ahí;
+            // nunca el cuerpo ni el monto, y nada se guarda en la base.
+            val title = sbn.notification?.extras
+                ?.getCharSequence(Notification.EXTRA_TITLE)
+                ?.toString()
+                ?.replace('\n', ' ')
+                ?.trim()
+                ?.take(60)
+                .orEmpty()
+            Log.d(TAG, "ignorada pkg=$packageName title=$title hora=${sbn.postTime}")
+            return
+        }
 
         val extras = sbn.notification?.extras ?: return
         val raw = RawNotification(
