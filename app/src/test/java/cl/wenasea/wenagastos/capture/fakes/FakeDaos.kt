@@ -225,6 +225,24 @@ class FakeTransactionDao : TransactionDao {
         return doomed.size
     }
 
+    /** Espeja `WHERE categoryId IS NULL AND isTransfer = 0 AND status != 'IGNORED'`. */
+    override suspend fun uncategorized(): List<TransactionEntity> = rows.values
+        .filter {
+            it.categoryId == null && !it.isTransfer && it.status != TransactionStatus.IGNORED
+        }
+        .sortedWith(
+            compareByDescending<TransactionEntity> { it.occurredAt }.thenByDescending { it.id },
+        )
+
+    /** Espeja el UPDATE acotado a las filas que todavía no tienen categoría. */
+    override suspend fun setCategory(id: Long, categoryId: Long, now: Long): Int {
+        val row = rows[id] ?: return 0
+        if (row.categoryId != null) return 0
+        rows[id] = row.copy(categoryId = categoryId, updatedAt = now)
+        publish()
+        return 1
+    }
+
     private fun internalTransfer(tx: TransactionEntity, a: Long, b: Long): Boolean {
         val target = tx.transferAccountId ?: return false
         return (tx.accountId == a && target == b) || (tx.accountId == b && target == a)

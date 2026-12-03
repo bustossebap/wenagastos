@@ -168,6 +168,40 @@ class MerchantRuleRepository(
 
     suspend fun forget(id: Long) = dao.deleteById(id)
 
+    /**
+     * Aprende de una planilla: crea la regla con la cantidad de apariciones como usos. No suma un
+     * uso, porque no la enseñó el motor movimiento a movimiento sino el historial del usuario.
+     */
+    suspend fun learn(merchant: String, direction: Direction, categoryId: Long, uses: Int) {
+        val key = TextNorm.key(merchant)
+        if (key.isEmpty() || categoryId <= 0L) return
+        val label = merchant.trim().take(LABEL_MAX)
+        val now = System.currentTimeMillis()
+        val existing = dao.find(key, direction.name)
+        if (existing == null) {
+            dao.insert(
+                MerchantRuleEntity(
+                    merchantKey = key,
+                    merchantLabel = label,
+                    direction = direction,
+                    categoryId = categoryId,
+                    uses = uses.coerceAtLeast(1),
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+        } else {
+            dao.update(
+                existing.copy(
+                    merchantLabel = label,
+                    categoryId = categoryId,
+                    uses = maxOf(existing.uses, uses),
+                    updatedAt = now,
+                ),
+            )
+        }
+    }
+
     /** Cambia la categoría de una regla sin sumar un uso: no la enseñó el motor, la editaste tú. */
     suspend fun updateCategory(rule: MerchantRuleEntity, categoryId: Long) {
         if (categoryId <= 0L) return
@@ -216,6 +250,13 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     /** Las filas que entraron por cartola, de la más nueva a la más vieja. */
     suspend fun importedRows() = dao.importedRows()
+
+    /** Los movimientos que esperan categoría: candidatos del historial personal. */
+    suspend fun uncategorized() = dao.uncategorized()
+
+    /** Pone la categoría de un movimiento ya anotado; devuelve 0 si ya tenía una. */
+    suspend fun setCategory(id: Long, categoryId: Long): Int =
+        dao.setCategory(id, categoryId, System.currentTimeMillis())
 
     /**
      * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo

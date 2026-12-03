@@ -43,6 +43,7 @@ import cl.wenasea.wenagastos.ui.movements.MovementsScreen
 import cl.wenasea.wenagastos.ui.reports.ReportsScreen
 import cl.wenasea.wenagastos.ui.settings.MerchantRulesScreen
 import cl.wenasea.wenagastos.ui.settings.SettingsScreen
+import cl.wenasea.wenagastos.ui.settings.TrainingScreen
 import cl.wenasea.wenagastos.ui.theme.Wena
 import java.time.YearMonth
 
@@ -58,6 +59,7 @@ object Routes {
     const val REPORTS = "reports"
     const val SETTINGS = "settings"
     const val RULES = "rules"
+    const val TRAINING = "training"
     const val CAPTURE = "capture"
     const val BALANCES = "balances"
     const val CARDS = "cards"
@@ -196,10 +198,14 @@ fun WenagastosNavHost() {
                 SettingsScreen(
                     onOpenRules = { navController.navigate(Routes.RULES) },
                     onOpenDiagnostics = { navController.navigate(Routes.CAPTURE) },
+                    onOpenTraining = { navController.navigate(Routes.TRAINING) },
                 )
             }
             composable(Routes.RULES) {
                 MerchantRulesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.TRAINING) {
+                TrainingScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.CAPTURE) {
                 CaptureDiagnosticsScreen(onBack = { navController.popBackStack() })

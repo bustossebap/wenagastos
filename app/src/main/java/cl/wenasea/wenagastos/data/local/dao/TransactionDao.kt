@@ -265,6 +265,23 @@ interface TransactionDao {
     suspend fun importedRows(): List<TransactionEntity>
 
     /**
+     * Los movimientos que esperan categoría: candidatos del historial personal. Un traspaso no
+     * lleva categoría a propósito y uno ignorado no se muestra, así que ninguno entra.
+     */
+    @Query(
+        "SELECT * FROM transactions WHERE categoryId IS NULL AND isTransfer = 0 " +
+            "AND status != 'IGNORED' ORDER BY occurredAt DESC, id DESC",
+    )
+    suspend fun uncategorized(): List<TransactionEntity>
+
+    /** Pone la categoría de un movimiento ya anotado; no pisa una que ya estaba. */
+    @Query(
+        "UPDATE transactions SET categoryId = :categoryId, updatedAt = :now " +
+            "WHERE id = :id AND categoryId IS NULL",
+    )
+    suspend fun setCategory(id: Long, categoryId: Long, now: Long): Int
+
+    /**
      * Borra una importación entera, sin mirar `updatedAt`: sacar el documento se lleva también lo
      * que el usuario había corregido sobre esas filas.
      */

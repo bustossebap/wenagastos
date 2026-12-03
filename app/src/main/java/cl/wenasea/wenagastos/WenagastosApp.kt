@@ -17,6 +17,7 @@ import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.BackupRepository
 import cl.wenasea.wenagastos.data.repo.CaptureLogRepository
 import cl.wenasea.wenagastos.data.repo.CategoryRepository
+import cl.wenasea.wenagastos.data.repo.HistoryTrainingRepository
 import cl.wenasea.wenagastos.data.repo.MerchantRuleRepository
 import cl.wenasea.wenagastos.data.repo.SnapshotRepository
 import cl.wenasea.wenagastos.data.repo.StatementImportRepository
@@ -138,6 +139,11 @@ class AppContainer(application: Application) {
 
     /** Fecha del último respaldo, para el recordatorio del inicio. */
     val backupStamp by lazy { BackupStamp(application) }
+
+    /** Aprender del historial personal: categoriza movimientos ya anotados y crea reglas. */
+    val historyTraining by lazy {
+        HistoryTrainingRepository(runner, transactions, rules, categories)
+    }
 
     /** Plantilla con la que se leyó la última cartola de cada banco. */
     val statementTemplates by lazy { StatementTemplates(application) }

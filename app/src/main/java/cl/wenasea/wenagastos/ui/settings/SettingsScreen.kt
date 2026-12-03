@@ -40,6 +40,7 @@ import cl.wenasea.wenagastos.ui.common.plural
 fun SettingsScreen(
     onOpenRules: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onOpenTraining: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val container = LocalContainer.current
@@ -147,6 +148,23 @@ fun SettingsScreen(
                             onClick = { editTarget = AccountEditTarget(account) },
                         )
                     }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionHeader(title = "Entrenar categorías")
+                    Text(
+                        text = "Sube la planilla con la que llevabas tus gastos para enseñarle " +
+                            "a la app qué categoría le dabas a cada comercio. No importa " +
+                            "movimientos: cruza esos datos con lo que ya está anotado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    TextButton(onClick = onOpenTraining) { Text("Abrir entrenamiento") }
                 }
             }
         }
