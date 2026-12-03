@@ -259,6 +259,20 @@ class NotifParserTest {
     }
 
     @Test
+    fun `rechaza la promo real de Santander de 4000`() {
+        // El aviso del 03-12-2026 18:09: se estaba anotando como gasto de $4.000.
+        assertEquals(
+            "Aviso no transaccional",
+            rejectedReason(
+                "cl.santander.smartphone",
+                "$4.000 para ti y tu amigo",
+                "¡Gana hasta $100.000 al mes invitando a tus amigos a abrir su Cuenta " +
+                    "Corriente Digital! Revisa cómo hacerlo aquí.",
+            ),
+        )
+    }
+
+    @Test
     fun `rechaza promociones con monto en cualquier banco`() {
         assertEquals(
             "Aviso no transaccional",

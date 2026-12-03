@@ -13,11 +13,12 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 
 ## Ahora
 - **Filtro de promociones 0.7.5** (03-12-2026): una promo de Santander de $4.000 se anotó
-  como gasto. `NotifParser.NOISE` suma frases que no aparecen en un aviso real —«de vuelta»,
-  «cashback», «reintegro», «gana» como verbo, «inscríbete», «válido hasta», «tope de
-  reintegro»— y se aplica igual para todos los bancos. «puntos» y «participa» quedan fuera a
-  propósito: los bancos los pegan al aviso de una compra real. El borde rasgado del bloque
-  se pinta con el tono del degradé, no con el plano.
+  como gasto. El aviso real decía «$4.000 para ti y tu amigo» / «¡Gana hasta $100.000 al mes
+  invitando a tus amigos…»; lo delataba «Gana», que el filtro no cubría. `NotifParser.NOISE`
+  suma frases que no aparecen en un aviso real —«de vuelta», «cashback», «reintegro», «gana»
+  como verbo, «inscríbete», «válido hasta», «tope de reintegro»— y se aplica igual para todos
+  los bancos. «puntos» y «participa» quedan fuera a propósito: los bancos los pegan al aviso
+  de una compra real. El borde rasgado del bloque se pinta con el tono del degradé.
 - **Ajustes de diseño 0.7.4** (03-12-2026): el modo oscuro estrena noche verde y arregla el
   texto negro —era el `Scaffold` transparente sin `contentColor`—. La onda del bloque va a
   9 s y el fondo tiene degradé real. «Por revisar» se alcanza aunque no haya pendientes y
