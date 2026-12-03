@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.2` / `versionCode 10` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.3` / `versionCode 11` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Diseño 0.7.3** (03-12-2026): Ajustes en tres grupos (*Tus Datos Bancarios*,
+  *Categorías*, *Aplicación*); el editor abre con «Movimiento» —Gasto · Ingreso · Traspaso—
+  y «Tipo» solo en un gasto; la fecha es una tecla con el día grande. La revisión en lote
+  confirma pendientes con un toque desde una tarjeta de Inicio. El fondo tiene degradé y el
+  borde rasgado del bloque se mueve en 26 s.
 - **Entrenar categorías (0.7.2)** (03-12-2026): pantalla que lee una planilla vieja del
   usuario —Excel o CSV— y aprende qué categoría le daba a cada comercio. No importa
   movimientos: cruza cada fila con uno ya anotado (mismo monto, ±5 días, sin categoría y sin

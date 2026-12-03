@@ -282,6 +282,24 @@ similitud, cruce por monto y fecha, dudosos, y que no toca categorizados ni tras
 suite JVM **432 pruebas, 0 fallas**; lint 0 errores, 25 warnings. La pantalla abre en el A34
 con la 0.7.2. Pendiente probarla con la planilla real.
 
+### R7 — Diseño: Ajustes agrupado, editor, fondo y revisión en lote (hecho)
+
+**Ajustes:** tres grupos con título —*Tus Datos Bancarios*, *Categorías* (entrenar + reglas)
+y *Aplicación* (datos, avisos, bloqueo, tema)—. Los títulos sueltos se fueron.
+
+**Editor:** «Movimiento» con Gasto · Ingreso · Traspaso; «Tipo» (Fijo/Variable/Ahorro) solo
+aparece en un gasto. Se fueron los chips «Sale/Entra de mi cuenta»: el sentido ya lo dicen
+Origen y Destino. La fecha pasó de texto plano a tecla de ancho completo con el día grande.
+
+**Revisión en lote:** `ReviewScreen` lista los pendientes y confirma con un toque de
+categoría; se entra desde una tarjeta de Inicio cuando hay pendientes.
+
+**Fondo:** el papel deja de ser plano (`WenagastosNavHost` pinta un degradé) y el borde
+rasgado del bloque de marca se mueve en una vuelta de 26 s.
+
+**Verificado:** 432 pruebas, lint 0 errores/25 warnings, y las pantallas revisadas en el A34
+con la 0.7.3.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el
