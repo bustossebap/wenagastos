@@ -363,6 +363,12 @@ con háptico al empezar. El botón **Editar** lleva contorno (`WenaButton.outlin
 Efecto lateral aceptado: con el gesto inmediato, tocar una fila en modo edición no desplaza la
 lista; para eso está el resto de la pantalla y **Listo** para salir.
 
+**0.7.9:** el reordenamiento deja de saltar. `onMove` devuelve si la lista cambió y el
+desplazamiento se compensa con la altura real de la fila (`onSizeChanged`): el puesto se
+intercambia al cruzar la mitad de la fila vecina y lo dibujado sigue al dedo sin brincos. El
+asentado final y el realce son animaciones cortas (180 ms / 140 ms), y la escala baja de 4 % a
+2 % con sombra de 6 dp.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

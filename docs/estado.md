@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.8` / `versionCode 16` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.9` / `versionCode 17` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,12 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Arrastre sin saltos 0.7.9** (04-12-2026): al cambiar de puesto la fila se movía la altura
+  entera de golpe, y eso se veía como un brinco. Ahora `onMove` dice si la lista cambió y el
+  desplazamiento se compensa con la altura medida de la fila (`onSizeChanged`): dibujada queda
+  donde estaba y sigue al dedo, y el puesto cambia al cruzar la mitad de la fila vecina. Al
+  soltar, el resto se acomoda con 180 ms de `FastOutSlowInEasing`; el realce (borde, fondo,
+  sombra y 2 % de escala) entra y sale con 140 ms.
 - **Arrastre por toda la fila 0.7.8** (04-12-2026): el gesto ya no vive en el asa «≡» sino en la
   fila entera, así que se agarra por el logo o por el nombre. Al agarrar, la fila se levanta
   —borde de marca de 2 dp, fondo `surfaceContainerHighest`, sombra y 4 % más grande, con háptico—

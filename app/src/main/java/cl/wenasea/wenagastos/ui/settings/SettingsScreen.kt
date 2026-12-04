@@ -1,5 +1,9 @@
 package cl.wenasea.wenagastos.ui.settings
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,15 +28,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +53,8 @@ import cl.wenasea.wenagastos.domain.cardNumbers
 import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.SectionHeader
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import cl.wenasea.wenagastos.ui.common.VmFactories
 import cl.wenasea.wenagastos.ui.common.WenaButton
 import cl.wenasea.wenagastos.ui.common.plural
@@ -138,8 +146,14 @@ fun SettingsScreen(
                                     account = account,
                                     onDelete = { accountToDelete = account },
                                     onMove = { delta ->
-                                        ordered = ordered.moved(account.id, delta)
-                                        Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                        val nuevo = ordered.moved(account.id, delta)
+                                        if (nuevo != ordered) {
+                                            ordered = nuevo
+                                            Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     },
                                 )
                             } else {
@@ -161,8 +175,14 @@ fun SettingsScreen(
                                     account = account,
                                     onDelete = { accountToDelete = account },
                                     onMove = { delta ->
-                                        ordered = ordered.moved(account.id, delta)
-                                        Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                        val nuevo = ordered.moved(account.id, delta)
+                                        if (nuevo != ordered) {
+                                            ordered = nuevo
+                                            Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     },
                                 )
                             } else {
@@ -455,75 +475,103 @@ private fun AccountRow(
  * Una cuenta en modo edición: se arrastra **toda la fila** —asa, logo y nombre— y se borra con la ×.
  *
  * El gesto se toma en la fila, sin pulsación larga: dentro de una lista que se desplaza, el
- * long-press lo ganaba el scroll y la cuenta nunca se movía. Mientras se arrastra, la fila se
- * levanta (borde de marca, sombra y un pelo más grande) para que se vea cuál se está moviendo.
+ * long-press lo ganaba el scroll y la cuenta nunca se movía.
+ *
+ * El movimiento se compensa: al cambiar de puesto la fila salta su propia altura de golpe, así que
+ * se le devuelve esa altura al desplazamiento. Dibujada queda exactamente donde estaba y sigue al
+ * dedo: no se ve ningún salto, y el puesto cambia cuando se cruza la mitad de la fila vecina. Al
+ * soltar, el resto se acomoda con una animación corta en vez de encajar de un tirón.
  */
 @Composable
 private fun EditableAccountRow(
     account: AccountEntity,
     onDelete: () -> Unit,
-    onMove: (Int) -> Unit,
+    onMove: (Int) -> Boolean,
 ) {
     var offset by remember(account.id) { mutableFloatStateOf(0f) }
+    var altura by remember(account.id) { mutableFloatStateOf(0f) }
     var arrastrando by remember(account.id) { mutableStateOf(false) }
-    // Un paso por cada 32 dp arrastrados: el gesto pierde unos píxeles en el roce inicial, así que
-    // con un paso más grande un tirón corto no movía nada.
-    val paso = with(LocalDensity.current) { 32.dp.toPx() }
+    var asentando by remember(account.id) { mutableStateOf<Job?>(null) }
+    val alcance = rememberCoroutineScope()
     val haptica = LocalHapticFeedback.current
     val forma = MaterialTheme.shapes.small
+    // El realce entra y sale suave; si apareciera de golpe, el salto se notaría más.
+    val realce by animateFloatAsState(
+        targetValue = if (arrastrando) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "realce",
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
+            .onSizeChanged { altura = it.height.toFloat() }
             .zIndex(if (arrastrando) 1f else 0f)
             .graphicsLayer {
                 translationY = offset
-                val escala = if (arrastrando) 1.04f else 1f
+                val escala = 1f + 0.02f * realce
                 scaleX = escala
                 scaleY = escala
             }
-            .shadow(elevation = if (arrastrando) 10.dp else 0.dp, shape = forma)
+            .shadow(elevation = 6.dp * realce, shape = forma)
             .background(
-                color = if (arrastrando) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                } else {
-                    Color.Transparent
-                },
+                color = lerp(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerHighest, realce),
                 shape = forma,
             )
-            .then(
-                if (arrastrando) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, forma)
-                } else {
-                    Modifier
-                },
+            .border(
+                width = 2.dp,
+                color = lerp(Color.Transparent, MaterialTheme.colorScheme.primary, realce),
+                shape = forma,
             )
             .pointerInput(account.id) {
                 detectDragGestures(
                     onDragStart = {
+                        asentando?.cancel()
                         arrastrando = true
                         haptica.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                     onDrag = { change, drag ->
                         change.consume()
-                        offset += drag.y
-                        while (offset > paso) {
-                            onMove(1)
-                            offset -= paso
+                        if (altura <= 0f) return@detectDragGestures
+                        val mitad = altura / 2f
+                        var nuevo = offset + drag.y
+                        while (nuevo > mitad) {
+                            // En el borde la fila no se mueve de puesto: se frena, no se escapa.
+                            if (!onMove(1)) {
+                                nuevo = mitad
+                                break
+                            }
+                            nuevo -= altura
                         }
-                        while (offset < -paso) {
-                            onMove(-1)
-                            offset += paso
+                        while (nuevo < -mitad) {
+                            if (!onMove(-1)) {
+                                nuevo = -mitad
+                                break
+                            }
+                            nuevo += altura
                         }
+                        offset = nuevo
                     },
                     onDragEnd = {
                         arrastrando = false
-                        offset = 0f
+                        asentando = alcance.launch {
+                            animate(
+                                initialValue = offset,
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ) { valor, _ -> offset = valor }
+                        }
                     },
                     onDragCancel = {
                         arrastrando = false
-                        offset = 0f
+                        asentando = alcance.launch {
+                            animate(
+                                initialValue = offset,
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ) { valor, _ -> offset = valor }
+                        }
                     },
                 )
             }
