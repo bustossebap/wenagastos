@@ -239,9 +239,77 @@ class MailParserTest {
         assertTrue(n.isCounterpart)
     }
 
+    /** Cuerpo real del correo de Banco Estado, tal como lo publicó Gmail el 04-12-2026. */
+    private val bancoEstado = """
+        Aviso de Transferencia de Fondos
+        BancoEstado
+        Estimado(a) Sebastian bustos Ponce:
+        Has recibido una Transferencia Electrónica
+        de nuestro(a) cliente Beatriz Amanda Salvo
+        Datos de la transferencia que recibiste
+        Monto
+        ${'$'}7.040
+        Fecha y hora
+        04/12/2026 14:42:48
+        N° transacción
+        8020564
+        600 200 7000 / bancoestado.cl
+        Infórmese sobre la garantía estatal de los depósitos en su banco o en www.cmfchile.cl)
+    """.trimIndent()
+
+    private val bancoEstadoAt = LocalDateTime.of(2026, 12, 4, 14, 44, 10)
+        .atZone(Dates.zone)
+        .toInstant()
+        .toEpochMilli()
+
+    private fun parsedBancoEstado(): ParsedNotification {
+        val result = MailParser.parse(
+            RawNotification(
+                packageName = MailSource.PACKAGE,
+                title = "BancoEstado",
+                text = "Aviso de Transferencia de Fondos",
+                bigText = bancoEstado,
+                subText = "bustos.sebap@gmail.com",
+                postedAt = bancoEstadoAt,
+            ),
+            BankSource.BANCO_ESTADO,
+        )
+        assertTrue("se esperaba Parsed y llegó $result", result is ParseResult.Parsed)
+        return (result as ParseResult.Parsed).notification
+    }
+
+    @Test
+    fun `el correo de Banco Estado trae el nombre de quien transfirio`() {
+        val n = parsedBancoEstado()
+
+        assertEquals(7_040L, n.amount)
+        assertEquals(Direction.CREDIT, n.direction)
+        assertEquals("Beatriz Amanda Salvo", n.merchant)
+        assertTrue(n.merchantFound)
+        assertEquals(BankSource.BANCO_ESTADO, n.source)
+        // Ni traspaso ni pata que entra de un traspaso: es plata de un tercero.
+        assertFalse(n.isTransfer)
+        assertFalse(n.incomingTransfer)
+        assertTrue(n.isConfident)
+    }
+
+    @Test
+    fun `el correo de Banco Estado no dice en que cuenta entro la plata`() {
+        val n = parsedBancoEstado()
+
+        // Sin número de cuenta propia: solo sirve para completar el movimiento ya anotado.
+        assertNull(n.last4)
+        assertTrue(n.isCounterpart)
+        // La fecha es la de la transferencia (14:42:48), no la de llegada del correo.
+        assertEquals(
+            LocalDateTime.of(2026, 12, 4, 14, 42, 48).atZone(Dates.zone).toInstant().toEpochMilli(),
+            n.occurredAt,
+        )
+    }
+
     @Test
     fun `la hora del correo de MACH viene pegada a la fecha`() {
-        val esperado = LocalDateTime.of(2026, 11, 21, 19, 52)
+        val esperado = LocalDateTime.of(2026, 11, 21, 19, 52, 59)
             .atZone(Dates.zone)
             .toInstant()
             .toEpochMilli()

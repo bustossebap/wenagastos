@@ -13,7 +13,7 @@ import cl.wenasea.wenagastos.domain.TextNorm
 object DirectionDetector {
 
     private val CREDIT = Regex(
-        """\b(recibiste|recibimos|te\s+transfirio|te\s+transfirieron|abono|abonamos|abonado|""" +
+        """\b(recibiste|recibimos|recibido|recibida|te\s+transfirio|te\s+transfirieron|abono|abonamos|abonado|""" +
             """deposito|depositaron|sueldo|devolucion|devolvimos|reembolso|reembolsamos|""" +
             """te\s+pagaron|ingreso|ganaste|""" +
             """received|refunded|deposited|credited|cashback)\b""",

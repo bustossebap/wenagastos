@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.8.0` / `versionCode 18` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.8.1` / `versionCode 19` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,14 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Correo de BancoEstado 0.8.1** (04-12-2026): el aviso «Aviso de Transferencia de Fondos» que
+  BancoEstado manda a quien **recibe** la plata trae lo que el push del banco destino no dice: el
+  nombre de quien la mandó («de nuestro(a) cliente Beatriz Amanda Salvo»). Se agregó
+  `BankSource.BANCO_ESTADO`, su remitente en `MailSource` y la frase del cliente en `MailParser`.
+  Como el correo no dice en qué cuenta cayó, se marca `isCounterpart` y no crea nada: completa por
+  monto, sentido y ±15 min el movimiento ya anotado (`CaptureEngine.completeCounterpart`), le pone
+  el nombre y lo confirma. `DirectionDetector` aprende «recibido/recibida» y `MailParser` lee los
+  segundos de la hora (04/12/2026 14:42:48), que es lo que permite reconocer la pareja.
 - **Traspaso solo con la otra pata 0.8.0** (04-12-2026): dos transferencias de terceros de $6.600
   y $7.040 entraron como traspaso. Los avisos de Santander eran «se realizó una **Transferencia
   hacia tu cuenta** 000093987888 por $ 7.040»: el banco usa **la misma frase** para un traspaso

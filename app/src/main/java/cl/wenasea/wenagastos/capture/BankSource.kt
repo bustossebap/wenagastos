@@ -58,6 +58,16 @@ enum class BankSource(
         institution = Institution.OTHER,
         priority = 2,
     ),
+    // BancoEstado avisa por correo la transferencia que **sale** hacia la cuenta de quien la
+    // recibe, que puede estar en otro banco: el correo trae el nombre de quien la mandó y ningún
+    // número de cuenta, así que completa un movimiento ya anotado, nunca crea uno. Tampoco tiene
+    // paquetes: sus avisos push no se leen hoy.
+    BANCO_ESTADO(
+        label = "BancoEstado",
+        packages = emptySet(),
+        institution = Institution.BANCO_ESTADO,
+        priority = 2,
+    ),
     WALLET(
         label = "Google Wallet",
         packages = setOf("com.google.android.apps.walletnfcrel"),

@@ -88,6 +88,12 @@ class CaptureEngine(
             is ParseResult.Parsed -> result.notification
         }
 
+        // Un aviso de la contraparte sin número de cuenta no dice en qué cuenta entró la plata:
+        // solo sirve para completar el movimiento que el banco que la recibe ya anotó.
+        if (parsed.isCounterpart && parsed.last4 == null) {
+            return completeCounterpart(raw, parsed, source)
+        }
+
         val choice = resolveAccount(parsed)
         if (choice == null) {
             log(raw, source, CaptureOutcome.REJECTED, accountFailure(parsed))
@@ -160,6 +166,56 @@ class CaptureEngine(
         // ya lo anotó, así que no puede tumbar la captura.
         runCatching { onSaved(movement.copy(id = savedId)) }
         return outcome
+    }
+
+    /**
+     * Completa con el correo del banco de la contraparte el movimiento que ya está anotado.
+     *
+     * BancoEstado (y MACH) avisan al que recibe la plata, pero no dicen en qué cuenta entró: el
+     * correo sirve para ponerle el nombre de quien la mandó al movimiento que el banco receptor ya
+     * anotó, no para crear otro. Si no hay un movimiento de ese monto y sentido cerca en el tiempo,
+     * o si ya tiene nombre, no se inventa nada.
+     */
+    private suspend fun completeCounterpart(
+        raw: RawNotification,
+        parsed: ParsedNotification,
+        source: BankSource,
+    ): CaptureOutcome {
+        val existing = transactions.findNearby(
+            parsed.amount,
+            parsed.direction,
+            parsed.occurredAt,
+            COUNTERPART_WINDOW,
+        )
+        if (existing == null) {
+            log(
+                raw,
+                source,
+                CaptureOutcome.REJECTED,
+                "No hay un movimiento de \$${parsed.amount} que completar",
+            )
+            return CaptureOutcome.REJECTED
+        }
+        if (!parsed.merchantFound || !MerchantQuality.isGeneric(existing.merchantRaw)) {
+            log(raw, source, CaptureOutcome.DUPLICATE, "Ya estaba registrado")
+            return CaptureOutcome.DUPLICATE
+        }
+
+        transactions.save(
+            existing.copy(
+                merchantRaw = parsed.merchant,
+                merchantNorm = parsed.merchant.lowercase(),
+                notes = null,
+                status = TransactionStatus.CONFIRMED,
+            ),
+        )
+        log(
+            raw,
+            source,
+            CaptureOutcome.MERGED,
+            "Completé el nombre con el aviso de ${source.label}: ${parsed.merchant}",
+        )
+        return CaptureOutcome.MERGED
     }
 
     /**
@@ -410,5 +466,12 @@ class CaptureEngine(
 
         /** Ventana para juntar dos avisos del mismo evento cuando a uno le falta el nombre. */
         const val COMPLEMENT_WINDOW = 30 * 60_000L
+
+        /**
+         * Ventana para reconocer el movimiento que el correo de la contraparte viene a completar:
+         * el push del banco que recibe y el correo del que manda salen con segundos de diferencia,
+         * y el correo puede demorar unos minutos en publicarse.
+         */
+        const val COUNTERPART_WINDOW = 15 * 60_000L
     }
 }

@@ -392,6 +392,24 @@ corrige; un traspaso falso desaparece de los totales sin avisar.
 **Verificado:** 436 pruebas (con el texto real de los dos avisos) y los dos movimientos
 existentes reclasificados a mano a *Otros ingresos* en el A34.
 
+### R11 — El correo del banco que manda la plata (hecho)
+
+**Qué faltaba:** el push de Santander dice cuánto entró y en qué cuenta, pero no quién lo mandó.
+El correo de BancoEstado —«Aviso de Transferencia de Fondos … Has recibido una Transferencia
+Electrónica de nuestro(a) cliente Beatriz Amanda Salvo … Monto $7.040 … Fecha y hora
+04/12/2026 14:42:48»— trae justo eso, y la app lo descartaba porque el remitente no estaba en la
+lista de `MailSource`.
+
+**Cómo entra:** `BankSource.BANCO_ESTADO` (solo correo, prioridad 2), remitentes `bancoestado` y
+`bancoestado.cl`, frase `CLIENT_SENDER` en `MailParser` para leer el nombre del cliente y
+`recibido/recibida` en `DirectionDetector`. El correo no dice en qué cuenta cayó la plata, así que
+se marca `isCounterpart` y `CaptureEngine.completeCounterpart` lo usa solo para **completar** el
+movimiento que el banco destino ya anotó —mismo monto, mismo sentido, ±15 min—: le pone el nombre
+y lo deja confirmado. Sin ese movimiento el correo se descarta en vez de inventar una fila.
+
+**Verificado:** 440 pruebas (dos del parser con el correo real y dos del motor: completa y no
+inventa) y el +$7.040 del A34 quedó a nombre de Beatriz Amanda Salvo.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

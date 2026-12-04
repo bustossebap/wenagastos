@@ -791,11 +791,89 @@ class CaptureEngineTest {
         }
     }
 
+    @Test
+    fun `el correo de Banco Estado le pone el nombre a la plata que entro sin el`() {
+        runBlocking {
+            accounts.update(accounts.getById(ctaCteId)!!.copy(accountLast4 = "7888"))
+
+            // 1) El push de Santander dice cuánto y en qué cuenta, pero no quién la mandó.
+            val aviso = "El 04-12-2026 14:42:49 se realizó una Transferencia hacia tu cuenta " +
+                "000093987888 por \$ 7.040. Saludos"
+            assertEquals(
+                CaptureOutcome.SAVED,
+                engine.handle(notif(text = aviso, at = bancoEstadoAt + 1_000)),
+            )
+            assertEquals("Transferencia recibida", txDao.stored.single().merchantRaw)
+
+            // 2) El correo del banco de quien la mandó trae el nombre que faltaba.
+            assertEquals(CaptureOutcome.MERGED, engine.handle(correoBancoEstado()))
+
+            val row = txDao.stored.single()
+            assertEquals(7_040L, row.amount)
+            assertEquals(ctaCteId, row.accountId)
+            assertEquals("Beatriz Amanda Salvo", row.merchantRaw)
+            assertFalse(row.isTransfer)
+            assertFalse(row.isExpense)
+            assertEquals(otrosIngresosId, row.categoryId)
+            assertEquals(TransactionStatus.CONFIRMED, row.status)
+            assertNull(row.notes)
+            assertEquals(
+                "Completé el nombre con el aviso de BancoEstado: Beatriz Amanda Salvo",
+                logDao.stored.last().detail,
+            )
+        }
+    }
+
+    @Test
+    fun `el correo de Banco Estado no inventa un movimiento si el push no llego`() {
+        runBlocking {
+            // Sin número de cuenta propio no se sabe dónde cayó la plata: no se anota nada.
+            assertEquals(CaptureOutcome.REJECTED, engine.handle(correoBancoEstado()))
+
+            assertTrue(txDao.stored.isEmpty())
+            assertEquals(
+                "No hay un movimiento de \$7040 que completar",
+                logDao.stored.last().detail,
+            )
+        }
+    }
+
     /** Hora del push de Banco Falabella (21-11-2026 19:53:08). */
     private val pushAt: Long = LocalDateTime.of(2026, 11, 21, 19, 53, 8)
         .atZone(Dates.zone)
         .toInstant()
         .toEpochMilli()
+
+    /** Hora de la transferencia que avisó Banco Estado: 04-12-2026 14:42:48. */
+    private val bancoEstadoAt: Long = LocalDateTime.of(2026, 12, 4, 14, 42, 48)
+        .atZone(Dates.zone)
+        .toInstant()
+        .toEpochMilli()
+
+    /** Correo real de Banco Estado: el banco de quien mandó la plata, que sí dice el nombre. */
+    private fun correoBancoEstado(): RawNotification = RawNotification(
+        packageName = MailSource.PACKAGE,
+        title = "BancoEstado",
+        text = "Aviso de Transferencia de Fondos",
+        bigText = """
+            Aviso de Transferencia de Fondos
+            BancoEstado
+            Estimado(a) Sebastian bustos Ponce:
+            Has recibido una Transferencia Electrónica
+            de nuestro(a) cliente Beatriz Amanda Salvo
+            Datos de la transferencia que recibiste
+            Monto
+            ${'$'}7.040
+            Fecha y hora
+            04/12/2026 14:42:48
+            N° transacción
+            8020564
+            600 200 7000 / bancoestado.cl
+            Infórmese sobre la garantía estatal de los depósitos en su banco o en www.cmfchile.cl)
+        """.trimIndent(),
+        // Gmail publicó el correo un minuto y medio después de la transferencia.
+        postedAt = bancoEstadoAt + 90_000,
+    )
 
     /** Push real de Banco Falabella: dice cuánto entró y en qué cuenta, pero no quién lo mandó. */
     private fun pushFalabella(): RawNotification = RawNotification(

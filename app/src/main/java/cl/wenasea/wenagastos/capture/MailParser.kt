@@ -94,6 +94,16 @@ object MailParser {
     )
 
     /**
+     * "… de nuestro(a) cliente Beatriz Amanda Salvo": BancoEstado tampoco pone el remitente en un
+     * campo; lo cuenta con esta fórmula en el aviso de una transferencia que entró.
+     */
+    private val CLIENT_SENDER = Regex(
+        """\bde\s+(?:nuestro\(a\)\s+cliente|nuestro\s+cliente|nuestra\s+clienta)\s+""" +
+            """(.{2,60}?)(?=\s+(?:en|por|desde|con)\b|[.,;:]|$)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
      * "Banco destino / Banco Falabella": el aviso viene del banco de la contraparte, que no es
      * donde el usuario tiene la cuenta. Ese correo completa un movimiento, no lo crea.
      */
@@ -104,7 +114,7 @@ object MailParser {
     private val OUTGOING_ACCOUNT = arrayOf("cuenta de origen", "cuenta origen")
 
     private val DATE = Regex("""(\d{1,2})[-/](\d{1,2})[-/](\d{4})""")
-    private val TIME = Regex("""(\d{1,2}):(\d{2})""")
+    private val TIME = Regex("""(\d{1,2}):(\d{2})(?::(\d{2}))?""")
 
     private const val ONE_DAY = 24 * 60 * 60_000L
 
@@ -209,7 +219,7 @@ object MailParser {
         // MACH cuenta el nombre en la frase en vez de ponerlo en un campo.
         if (direction == Direction.CREDIT) {
             for (line in lines) {
-                val match = SENTENCE_SENDER.find(line) ?: continue
+                val match = SENTENCE_SENDER.find(line) ?: CLIENT_SENDER.find(line) ?: continue
                 match.groupValues[1].let(::cleanName)?.let { return it }
             }
         }
@@ -250,11 +260,16 @@ object MailParser {
         direction: Direction,
     ): Boolean {
         if (direction != Direction.CREDIT) return false
-        val bank = TextNorm.plain(field(lines, *COUNTERPART_BANK) ?: return false)
-        val own = TextNorm.plain(source.label)
-        if (bank.isEmpty() || own.isEmpty()) return false
-        // "BCI MACH" contiene el nombre de la fuente: entonces el correo sí es de la cuenta.
-        return !bank.contains(own) && !own.contains(bank)
+        val bank = field(lines, *COUNTERPART_BANK)
+        if (bank != null) {
+            val destination = TextNorm.plain(bank)
+            val own = TextNorm.plain(source.label)
+            // "BCI MACH" contiene el nombre de la fuente: entonces el correo sí es de la cuenta.
+            return own.isNotEmpty() && !destination.contains(own) && !own.contains(destination)
+        }
+        // BancoEstado avisa al que recibe sin decir en qué cuenta ni en qué banco entró la plata:
+        // el correo viene del banco que la manda, así que sirve para completar, no para crear.
+        return source == BankSource.BANCO_ESTADO
     }
 
     /**
@@ -263,19 +278,23 @@ object MailParser {
      * la notificación.
      */
     private fun occurredAt(lines: List<String>, postedAt: Long): Long {
-        val dateLine = field(lines, "fecha") ?: return postedAt
+        val dateLine = field(lines, "fecha", "fecha y hora", "fecha de la transferencia")
+            ?: return postedAt
         val date = DATE.find(dateLine) ?: return postedAt
         val day = date.groupValues[1].toIntOrNull() ?: return postedAt
         val month = date.groupValues[2].toIntOrNull() ?: return postedAt
         val year = date.groupValues[3].toIntOrNull() ?: return postedAt
 
-        // Algunos bancos pegan la hora al campo de la fecha ("21/11/2026 - 19:52:59").
+        // Algunos bancos pegan la hora al campo de la fecha ("21/11/2026 - 19:52:59"); BancoEstado
+        // la manda con segundos ("04/12/2026 14:42:48"), que sirven para reconocer el movimiento
+        // que el push del otro banco anotó unos segundos después.
         val time = (field(lines, "hora") ?: dateLine).let { TIME.find(it) }
         val hour = time?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val minute = time?.groupValues?.get(2)?.toIntOrNull() ?: 0
+        val second = time?.groupValues?.getOrNull(3)?.toIntOrNull() ?: 0
 
         val millis = runCatching {
-            LocalDateTime.of(year, month, day, hour, minute)
+            LocalDateTime.of(year, month, day, hour, minute, second)
                 .atZone(Dates.zone)
                 .toInstant()
                 .toEpochMilli()

@@ -36,6 +36,10 @@ object MailSource {
         // ("machbank" y no "mach") porque "machine", "machala" y parecidos empiezan igual.
         Sender("machbank", BankSource.MACH),
         Sender("machbank.cl", BankSource.MACH),
+        // BancoEstado manda "Aviso de Transferencia de Fondos" al que recibe la plata, venga la
+        // cuenta de donde venga. El nombre visible es "BancoEstado" y el dominio va en el pie.
+        Sender("bancoestado", BankSource.BANCO_ESTADO),
+        Sender("bancoestado.cl", BankSource.BANCO_ESTADO),
     )
 
     /** Banco al que pertenece el correo, o `null` si el remitente no está en la lista. */
