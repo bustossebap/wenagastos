@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
-actualizado: 2026-12-03 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.5` / `versionCode 13` en `app/build.gradle.kts`. La firma ya está
+actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
+`versionName 0.7.6` / `versionCode 14` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,14 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Administración de cuentas 0.7.6** (04-12-2026): la sección pierde el contador y la
+  descripción, y al pie van **Agregar cuenta** y **Editar**. En edición cada fila se arrastra
+  (pulsación larga) y tiene **×** para eliminarla; el orden se guarda en `Prefs`, no en el
+  esquema ni en el respaldo. El alta usa menú desplegable de institución con logo, solo tres
+  tipos (corriente, vista, crédito) y una única tarjeta de débito. **«Efectivo» ya no existe**
+  como institución ni como tipo; `DEBIT` queda solo para cuentas históricas y el converter
+  mapea valores desconocidos para no romper bases viejas. Los bancos nuevos sin PNG muestran
+  inicial y color.
 - **Filtro de promociones 0.7.5** (03-12-2026): una promo de Santander de $4.000 se anotó
   como gasto. El aviso real decía «$4.000 para ti y tu amigo» / «¡Gana hasta $100.000 al mes
   invitando a tus amigos…»; lo delataba «Gana», que el filtro no cubría. `NotifParser.NOISE`

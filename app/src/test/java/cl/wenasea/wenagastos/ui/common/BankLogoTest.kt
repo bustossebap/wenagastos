@@ -22,7 +22,7 @@ class BankLogoTest {
 
     @Test
     fun `efectivo y otra siguen con emoji`() {
-        assertNull(Institution.CASH.logoRes())
+        assertNull(Institution.OTHER.logoRes())
         assertNull(Institution.OTHER.logoRes())
     }
 

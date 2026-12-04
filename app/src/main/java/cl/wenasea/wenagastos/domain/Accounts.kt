@@ -23,8 +23,8 @@ fun AccountEntity.accountNumber(): String? = parseNumbers(accountLast4).firstOrN
 fun AccountEntity.cardNumbers(): List<String> = parseNumbers(cardLast4)
 
 /**
- * Una tarjeta de crédito o de débito: su número es de tarjeta y no de una cuenta que la respalde.
- * En el editor hay un solo campo para las dos cosas, pero se guardan en `cardLast4`.
+ * Una tarjeta de crédito o de débito histórica: su número es de tarjeta y no de una cuenta que la
+ * respalde. En el editor hay un solo campo para el número, pero se guarda en `cardLast4`.
  */
 val AccountKind.cardOnly: Boolean
     get() = this == AccountKind.CREDIT || this == AccountKind.DEBIT

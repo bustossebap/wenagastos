@@ -314,6 +314,23 @@ compartir.
 siendo global, no por banco. No se agregaron «puntos» ni «participa»: los bancos los pegan al
 aviso de una compra real. El borde rasgado del héroe usa el primer tono del degradé.
 
+### R8 — Administración de cuentas y editor (hecho)
+
+**Ajustes:** «Administración de Cuentas y Tarjetas» sin contador ni descripción; al pie
+**Agregar cuenta** y **Editar**. En edición se reordena con pulsación larga y se borra con
+**×** (confirmación por cuenta). El orden vive en `Prefs.accountOrder`, fuera del esquema y
+del respaldo: es una preferencia de la instalación.
+
+**Editor de cuenta:** institución en menú desplegable con `BankLogo`, sin «Efectivo»; tipos
+solo corriente, vista y crédito; una única tarjeta de débito. Los siete bancos nuevos no
+tienen PNG todavía: `Institution.emoji` guarda la inicial y `logoRes()` devuelve `null`.
+
+**Modelo:** `Institution.CASH` y `AccountKind.CASH` se eliminaron; `AccountKind.DEBIT` queda
+como histórico (no se ofrece) porque hay cuentas y pruebas que lo usan. `Converters` mapea
+valores desconocidos a `OTHER`/`CHECKING` para que una base vieja no tumbe la app.
+
+**Verificado:** 434 pruebas y revisión en el A34 con la 0.7.6.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

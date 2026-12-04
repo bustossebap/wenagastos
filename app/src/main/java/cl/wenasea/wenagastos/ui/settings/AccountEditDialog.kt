@@ -1,7 +1,9 @@
 package cl.wenasea.wenagastos.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,13 +12,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,6 +33,7 @@ import cl.wenasea.wenagastos.data.local.entity.Institution
 import cl.wenasea.wenagastos.domain.accountNumber
 import cl.wenasea.wenagastos.domain.cardNumbers
 import cl.wenasea.wenagastos.domain.cardOnly
+import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.WenaChip
 import cl.wenasea.wenagastos.ui.common.digitsOnly
 import cl.wenasea.wenagastos.ui.common.plural
@@ -79,21 +83,11 @@ internal fun AccountEditDialog(
             },
         )
     }
-    // En una tarjeta el primer número va en su campo y el resto queda acá, para no perder ninguno
-    // si el tipo cambia o el editor no muestra la lista.
-    val cards = remember(account?.id) {
-        mutableStateListOf<String>().apply {
-            val existing = account ?: return@apply
-            addAll(
-                if (existing.kind.cardOnly) {
-                    existing.cardNumbers().drop(1)
-                } else {
-                    existing.cardNumbers()
-                },
-            )
-        }
+    // Una cuenta tiene una sola tarjeta de débito: el número de las compras con débito.
+    var debitCard by remember(account?.id) {
+        mutableStateOf(account?.cardNumbers()?.firstOrNull().orEmpty())
     }
-    var draft by remember(account?.id) { mutableStateOf("") }
+    var institutionOpen by remember { mutableStateOf(false) }
     var confirmingDelete by remember(account?.id) { mutableStateOf(false) }
     var creditLimit by remember(account?.id) {
         mutableStateOf(account?.creditLimit?.toString().orEmpty())
@@ -103,12 +97,6 @@ internal fun AccountEditDialog(
     }
     var paymentDay by remember(account?.id) {
         mutableStateOf(account?.paymentDay?.toString().orEmpty())
-    }
-
-    fun addDraft() {
-        val digits = digitsOnly(draft, 4)
-        if (digits.length == 4 && digits !in cards) cards.add(digits)
-        draft = ""
     }
 
     AlertDialog(
@@ -156,16 +144,52 @@ internal fun AccountEditDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 12.dp),
                     )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Institution.entries.forEach { option ->
-                            WenaChip(
-                                text = "${option.emoji} ${option.label}",
-                                selected = option == institution,
-                                onClick = { institution = option },
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { institutionOpen = true }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            BankLogo(
+                                institution = institution,
+                                colorHex = institution.colorHex,
+                                size = 28,
                             )
+                            Text(
+                                text = institution.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(text = "▾", style = MaterialTheme.typography.bodyLarge)
+                        }
+                        DropdownMenu(
+                            expanded = institutionOpen,
+                            onDismissRequest = { institutionOpen = false },
+                        ) {
+                            Institution.picker.forEach { option ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            BankLogo(
+                                                institution = option,
+                                                colorHex = option.colorHex,
+                                                size = 24,
+                                            )
+                                            Text(option.label)
+                                        }
+                                    },
+                                    onClick = {
+                                        institution = option
+                                        institutionOpen = false
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -179,7 +203,7 @@ internal fun AccountEditDialog(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AccountKind.entries.forEach { option ->
+                        AccountKind.picker.forEach { option ->
                             WenaChip(
                                 text = option.label,
                                 selected = option == kind,
@@ -201,7 +225,7 @@ internal fun AccountEditDialog(
                                 "(ej. \"tarjeta terminada en 4321\")."
                         } else {
                             "Los 4 dígitos de la cuenta en una transferencia (ej. \"cuenta " +
-                                "000095441483\" → 1483). Es uno solo."
+                                "000095441483\" → 1483)."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -280,62 +304,29 @@ internal fun AccountEditDialog(
 
                     if (!cardOnly) {
                         Text(
-                            text = "Tarjetas de débito de esta cuenta",
+                            text = "Tarjeta",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 16.dp),
                         )
                         Text(
-                            text = "La plata de la tarjeta es la de la cuenta, así que no es " +
-                                "otra cuenta: acá van los 4 dígitos de cada tarjeta que aparece " +
-                                "en un aviso de compra.",
+                            text = "Los últimos 4 dígitos de la tarjeta de débito de esta cuenta " +
+                                "(ej. \"tarjeta terminada en 4321\" → 4321). La plata de la " +
+                                "tarjeta es la de la cuenta, así que no es otra cuenta.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
-                        if (cards.isEmpty()) {
-                            Text(
-                                text = "Sin tarjetas: las compras con débito quedarán en Por " +
-                                    "revisar mientras el número no esté acá.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
-                        cards.forEach { number ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "•••• $number",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { cards.remove(number) }) { Text("Quitar") }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = draft,
-                                onValueChange = { input ->
-                                    draft = digitsOnly(input, 4)
-                                },
-                                label = { Text("Últimos 4 de la tarjeta") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = { addDraft() }, enabled = draft.length == 4) {
-                                Text("Agregar")
-                            }
-                        }
+                        OutlinedTextField(
+                            value = debitCard,
+                            onValueChange = { input -> debitCard = digitsOnly(input, 4) },
+                            label = { Text("Últimos 4 dígitos (ej. 4321)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
                     }
 
                     error?.let { message ->
@@ -394,7 +385,7 @@ internal fun AccountEditDialog(
                             institution,
                             kind,
                             accountNumber.ifBlank { null },
-                            cards.toList(),
+                            listOfNotNull(debitCard.takeIf { it.length == 4 }),
                             CreditInput(creditLimit, statementDay, paymentDay),
                         )
                     },

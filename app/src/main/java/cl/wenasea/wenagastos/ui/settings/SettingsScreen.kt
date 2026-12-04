@@ -1,6 +1,7 @@
 package cl.wenasea.wenagastos.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,15 +18,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.wenasea.wenagastos.data.local.Prefs
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.domain.accountNumber
@@ -34,6 +39,7 @@ import cl.wenasea.wenagastos.ui.common.BankLogo
 import cl.wenasea.wenagastos.ui.common.LocalContainer
 import cl.wenasea.wenagastos.ui.common.SectionHeader
 import cl.wenasea.wenagastos.ui.common.VmFactories
+import cl.wenasea.wenagastos.ui.common.WenaButton
 import cl.wenasea.wenagastos.ui.common.plural
 
 @Composable
@@ -48,9 +54,17 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var editTarget by remember { mutableStateOf<AccountEditTarget?>(null) }
-    // La tecla menos abre la lista de cuentas: elegir una la archiva o la borra, según tenga
-    // movimientos (lo decide el repositorio).
-    var askRemoveAccount by remember { mutableStateOf(false) }
+    var accountToDelete by remember { mutableStateOf<AccountEntity?>(null) }
+    var editingAccounts by remember { mutableStateOf(false) }
+    // El orden guardado en el teléfono: es una preferencia, no un dato de la base.
+    val savedOrder = remember { Prefs.accountOrder(container.app) }
+    var ordered by remember(state.accounts) {
+        mutableStateOf(
+            state.accounts.sortedBy { account ->
+                savedOrder.indexOf(account.id).let { if (it < 0) Int.MAX_VALUE else it }
+            },
+        )
+    }
 
     // Guardar, archivar y borrar avisan por `saved`: acá se cierra el diálogo.
     LaunchedEffect(state.saved) {
@@ -96,54 +110,82 @@ fun SettingsScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Cuentas (${state.accounts.size})",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            onClick = { askRemoveAccount = true },
-                            enabled = state.accounts.isNotEmpty(),
-                        ) {
-                            Text("−", style = MaterialTheme.typography.headlineSmall)
-                        }
-                        TextButton(onClick = { editTarget = AccountEditTarget(account = null) }) {
-                            Text("+", style = MaterialTheme.typography.headlineSmall)
-                        }
-                    }
                     Text(
-                        text = "Ojo: si usas tarjeta de débito incluye esos datos en la cuenta " +
-                            "bancaria correspondiente.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
+                        text = "Administración de Cuentas y Tarjetas",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    val bankAccounts = state.accounts.filter { it.kind != AccountKind.CREDIT }
-                    val creditCards = state.accounts.filter { it.kind == AccountKind.CREDIT }
+                    val bankAccounts = ordered.filter { it.kind != AccountKind.CREDIT }
+                    val creditCards = ordered.filter { it.kind == AccountKind.CREDIT }
                     if (bankAccounts.isNotEmpty()) {
                         GroupLabel(text = "Cuentas Bancarias")
                     }
                     bankAccounts.forEach { account ->
-                        AccountRow(
-                            account = account,
-                            movements = state.movementCount(account),
-                            onClick = { editTarget = AccountEditTarget(account) },
-                        )
+                        if (editingAccounts) {
+                            EditableAccountRow(
+                                account = account,
+                                onDelete = { accountToDelete = account },
+                                onMove = { delta -> ordered = ordered.moved(account.id, delta) },
+                            )
+                        } else {
+                            AccountRow(
+                                account = account,
+                                movements = state.movementCount(account),
+                                onClick = { editTarget = AccountEditTarget(account) },
+                            )
+                        }
                     }
                     if (creditCards.isNotEmpty()) {
                         GroupLabel(text = "Tarjetas de Crédito")
                     }
                     creditCards.forEach { account ->
-                        AccountRow(
-                            account = account,
-                            movements = state.movementCount(account),
-                            onClick = { editTarget = AccountEditTarget(account) },
+                        if (editingAccounts) {
+                            EditableAccountRow(
+                                account = account,
+                                onDelete = { accountToDelete = account },
+                                onMove = { delta -> ordered = ordered.moved(account.id, delta) },
+                            )
+                        } else {
+                            AccountRow(
+                                account = account,
+                                movements = state.movementCount(account),
+                                onClick = { editTarget = AccountEditTarget(account) },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WenaButton(
+                            text = "Agregar cuenta",
+                            onClick = { editTarget = AccountEditTarget(account = null) },
+                            modifier = Modifier.weight(1f),
                         )
+                        if (ordered.isNotEmpty()) {
+                            WenaButton(
+                                text = if (editingAccounts) "Listo" else "Editar",
+                                onClick = {
+                                    if (editingAccounts) {
+                                        Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                    }
+                                    editingAccounts = !editingAccounts
+                                },
+                                containerColor = if (editingAccounts) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                                contentColor = if (editingAccounts) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -226,27 +268,33 @@ fun SettingsScreen(
         }
     }
 
-    if (askRemoveAccount) {
+    accountToDelete?.let { account ->
         AlertDialog(
-            onDismissRequest = { askRemoveAccount = false },
-            title = { Text("¿Qué cuenta quieres eliminar?") },
+            onDismissRequest = { accountToDelete = null },
+            title = { Text("¿Eliminar ${account.name}?") },
             text = {
-                Column {
-                    state.accounts.forEach { account ->
-                        TextButton(
-                            onClick = {
-                                askRemoveAccount = false
-                                viewModel.removeAccount(account)
-                            },
-                        ) {
-                            Text(account.name)
-                        }
-                    }
+                Text(
+                    if (state.movementCount(account) > 0) {
+                        "Tiene movimientos, así que se archiva: deja de ofrecerse y sus avisos " +
+                            "nuevos quedan en Por revisar."
+                    } else {
+                        "No tiene movimientos: se borra de forma definitiva."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        ordered = ordered.filterNot { it.id == account.id }
+                        accountToDelete = null
+                        viewModel.removeAccount(account)
+                    },
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { askRemoveAccount = false }) { Text("Cancelar") }
+                TextButton(onClick = { accountToDelete = null }) { Text("Cancelar") }
             },
         )
     }
@@ -406,5 +454,68 @@ private fun AccountRow(
             )
         }
     }
+}
+
+/** Una cuenta en modo edición: se arrastra con pulsación larga y se borra con la ×. */
+@Composable
+private fun EditableAccountRow(
+    account: AccountEntity,
+    onDelete: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    var offset by remember(account.id) { mutableFloatStateOf(0f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { translationY = offset }
+            .pointerInput(account.id) {
+                detectDragGesturesAfterLongPress(
+                    onDrag = { change, drag ->
+                        change.consume()
+                        offset += drag.y
+                        val umbral = 56.dp.toPx()
+                        if (offset > umbral) {
+                            onMove(1)
+                            offset = 0f
+                        } else if (offset < -umbral) {
+                            onMove(-1)
+                            offset = 0f
+                        }
+                    },
+                    onDragEnd = { offset = 0f },
+                    onDragCancel = { offset = 0f },
+                )
+            }
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(text = "≡", style = MaterialTheme.typography.titleMedium)
+        BankLogo(
+            institution = account.institution,
+            colorHex = account.colorHex,
+            size = 34,
+        )
+        Text(
+            text = account.name,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onDelete) {
+            Text(
+                text = "×",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Mueve una cuenta [delta] lugares en la lista; fuera de rango no hace nada. */
+private fun List<AccountEntity>.moved(id: Long, delta: Int): List<AccountEntity> {
+    val index = indexOfFirst { it.id == id }
+    val target = index + delta
+    if (index < 0 || target !in indices) return this
+    return toMutableList().apply { add(target, removeAt(index)) }
 }
 

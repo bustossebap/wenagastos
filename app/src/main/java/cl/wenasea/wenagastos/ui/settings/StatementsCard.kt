@@ -255,11 +255,11 @@ internal fun StatementsCard(
     }
 }
 
-/** Qué documento emite el banco para cada tipo de cuenta; el efectivo no emite ninguno. */
+/** Qué documento emite el banco para cada tipo de cuenta. */
 private fun documentHint(kind: AccountKind): String = when (kind) {
     AccountKind.CHECKING -> "Cartola o últimos movimientos"
     AccountKind.CREDIT -> "Estado de cuenta o últimos movimientos"
+    // La tarjeta de débito histórica se lee de los últimos movimientos de su cuenta.
     AccountKind.DEBIT, AccountKind.SAVINGS -> "Últimos movimientos"
-    AccountKind.CASH -> "Sin documentos: se anota a mano"
 }
 

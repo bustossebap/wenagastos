@@ -16,6 +16,21 @@ object Prefs {
     private const val KEY_BACKUP = "ultimo_respaldo"
     private const val KEY_THEME = "tema"
     private const val KEY_STATEMENT = "cartola_"
+    private const val KEY_ORDER = "orden_cuentas"
+
+    /**
+     * El orden en que el usuario dejó sus cuentas. Es una preferencia de la instalación —vive en
+     * el teléfono y no viaja en el respaldo—, así que no toca el esquema ni el `.wena`.
+     */
+    fun accountOrder(context: Context): List<Long> =
+        prefs(context).getString(KEY_ORDER, null)
+            ?.split(',')
+            ?.mapNotNull { it.toLongOrNull() }
+            .orEmpty()
+
+    fun setAccountOrder(context: Context, ids: List<Long>) {
+        prefs(context).edit().putString(KEY_ORDER, ids.joinToString(",")).apply()
+    }
 
     fun isLockEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LOCK, false)
 

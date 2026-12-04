@@ -17,13 +17,15 @@ class Converters {
     fun institutionToString(value: Institution): String = value.name
 
     @TypeConverter
-    fun stringToInstitution(value: String): Institution = Institution.valueOf(value)
+    fun stringToInstitution(value: String): Institution =
+        Institution.entries.firstOrNull { it.name == value } ?: Institution.OTHER
 
     @TypeConverter
     fun accountKindToString(value: AccountKind): String = value.name
 
     @TypeConverter
-    fun stringToAccountKind(value: String): AccountKind = AccountKind.valueOf(value)
+    fun stringToAccountKind(value: String): AccountKind =
+        AccountKind.entries.firstOrNull { it.name == value } ?: AccountKind.CHECKING
 
     @TypeConverter
     fun directionToString(value: Direction): String = value.name

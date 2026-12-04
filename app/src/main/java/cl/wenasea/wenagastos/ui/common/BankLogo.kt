@@ -67,5 +67,15 @@ fun Institution.logoRes(): Int? = when (this) {
     Institution.SANTANDER -> R.drawable.ic_banco_santander
     Institution.FALABELLA -> R.drawable.ic_banco_falabella
     Institution.MERCADOPAGO -> R.drawable.ic_banco_mercadopago
-    Institution.CASH, Institution.OTHER -> null
+    // Los bancos nuevos todavía no tienen imagen: caen a la inicial con el color de marca.
+    // Cuando llegue cada PNG, basta con agregar su `R.drawable` acá.
+    Institution.BANCO_CHILE,
+    Institution.BANCO_ESTADO,
+    Institution.BCI,
+    Institution.ITAU,
+    Institution.SCOTIABANK,
+    Institution.SECURITY,
+    Institution.BICE,
+    Institution.OTHER,
+    -> null
 }
