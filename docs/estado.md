@@ -19,10 +19,11 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
   scroll de la lista y porque el intercambio se hacía por tipo exacto (`SAVINGS` no es
   `CHECKING`, así que una cuenta vista saltaba a las corrientes). Ahora se arrastra **desde el
   asa «≡»** (arrastre inmediato, un paso cada 32 dp), las filas van con `key(account.id)`, el
-  grupo es el que se ve —cuentas contra tarjetas— y el orden se guarda al mover. Los seis
-  bancos con logo empacado son Santander, Falabella, MercadoPago, BICE, Itaú y Banco de Chile;
-  **BancoEstado, BCI, Scotiabank y Security siguen con inicial y color** porque sus dominios no
-  publican favicon y el de Google es un globo genérico.
+  grupo es el que se ve —cuentas contra tarjetas— y el orden se guarda al mover. Los **diez**
+  bancos del catálogo tienen logo empacado: Santander, Falabella y MercadoPago a 144 px, BICE a
+  128, Itaú a 32 y Banco de Chile a 16; BancoEstado sale del emblema de su logo y **BCI,
+  Scotiabank y Security del ícono de su app** —sus dominios no dan favicon usable—. Solo «Otra»
+  queda con la inicial.
 - **Administración de cuentas 0.7.6** (04-12-2026): la sección pierde el contador y la
   descripción, y al pie van **Agregar cuenta** y **Editar**. En edición cada fila se arrastra
   (pulsación larga) y tiene **×** para eliminarla; el orden se guarda en `Prefs`, no en el

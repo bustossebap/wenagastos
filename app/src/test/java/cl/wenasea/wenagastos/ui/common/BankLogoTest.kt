@@ -12,34 +12,20 @@ import org.junit.Test
 class BankLogoTest {
 
     @Test
-    fun `los bancos con logo empacado lo devuelven`() {
-        val conLogo = listOf(
-            Institution.SANTANDER,
-            Institution.FALABELLA,
-            Institution.MERCADOPAGO,
-            Institution.BANCO_CHILE,
-            Institution.ITAU,
-            Institution.BICE,
-        )
-        assertEquals(emptyList<Institution>(), conLogo.filter { it.logoRes() == null })
+    fun `todos los bancos del catalogo tienen logo empacado`() {
+        val sinLogo = Institution.entries.filter { it != Institution.OTHER && it.logoRes() == null }
+        assertEquals(emptyList<Institution>(), sinLogo)
     }
 
     @Test
-    fun `los que no tienen logo caen a la letra`() {
-        val sinLogo = listOf(
-            Institution.BANCO_ESTADO,
-            Institution.BCI,
-            Institution.SCOTIABANK,
-            Institution.SECURITY,
-            Institution.OTHER,
-        )
-        assertEquals(emptyList<Institution>(), sinLogo.filter { it.logoRes() != null })
+    fun `solo Otra cae a la letra`() {
+        assertEquals(null, Institution.OTHER.logoRes())
     }
 
     @Test
     fun `cada banco dibuja una marca distinta`() {
         val logos = Institution.entries.mapNotNull { it.logoRes() }
-        assertEquals(6, logos.size)
+        assertEquals(Institution.entries.size - 1, logos.size)
         assertEquals(logos.size, logos.toSet().size)
     }
 }

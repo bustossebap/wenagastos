@@ -347,12 +347,12 @@ con arrastre inmediato (un paso cada 32 dp, `while` para los tirones largos), ca
 que se ve en pantalla: cuentas contra tarjetas de crédito. `moved()` quedó `internal` y con
 pruebas en `SettingsOrderTest`. El orden se guarda en cada paso, no solo al salir de edición.
 
-**Logos:** seis marcas empacadas en `res/drawable-nodpi/` (Santander, Falabella,
-MercadoPago a 144 px, BICE a 128, Itaú a 32 y Banco de Chile a 16). BancoEstado, BCI,
-Scotiabank y Security **no tienen archivo**: sus dominios no exponen favicon (403/404) y el
-servicio de Google devuelve un globo genérico de 16 px, que se veía como imagen rota. Esas
-cuatro caen a la inicial con color. Para cerrarlas: PNG de ≥128 px en `drawable-nodpi`,
-devolver el `R.drawable` en `logoRes()` y actualizar `BankLogoTest`.
+**Logos:** los diez bancos del catálogo tienen marca empacada en `res/drawable-nodpi/`
+(Santander, Falabella, MercadoPago, BancoEstado, BCI, Scotiabank y Security a 144 px; BICE a
+128; Itaú a 32 y Banco de Chile a 16). Nadie se descarga nada: la app no pide `INTERNET`. Los
+favicons de BancoEstado, BCI, Scotiabank y Security no sirven (403/404 en sus dominios y un
+globo genérico en el servicio de Google), así que esas cuatro salen del emblema de su logo y
+del ícono de su app en Play Store. Solo `Institution.OTHER` cae a la inicial con color.
 
 **Verificado:** 434 pruebas, `lintDebug` sin errores y revisión en el A34 con la 0.7.7
 (0.7.7 = `versionCode 15`).

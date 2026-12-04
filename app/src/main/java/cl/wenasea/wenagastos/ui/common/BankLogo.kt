@@ -60,27 +60,24 @@ fun BankLogo(
  * El dibujo de cada institución. `null` es «no hay logo»: quien llama cae al emoji.
  *
  * El tamaño manda: una tecla de 34 dp en una pantalla de 3× pide ~100 px, y un favicon de 16 px
- * se ve como una mancha. Santander, Falabella y MercadoPago van a 144 px y BICE a 128 px (sus
- * `apple-touch-icon` / íconos de app). Itaú (32 px) y Banco de Chile (16 px) son lo más grande
- * que el banco publica, así que se ven algo blandos pero son su marca real.
+ * se ve como una mancha. Todas las marcas van a 144 px salvo Itaú (32) y Banco de Chile (16),
+ * que es lo más grande que publican y por eso se ven algo blandas.
  *
- * BancoEstado, BCI, Scotiabank y Security **no tienen logo todavía**: sus dominios no exponen
- * favicon y Google devuelve un globo genérico, que se ve peor que la letra. Hasta tener el
- * archivo bueno, esas cuatro quedan con el emoji de la institución. Para agregarlas basta con
- * poner `ic_banco_<banco>.png` en `res/drawable-nodpi/` (≥ 128 px), devolver el `R.drawable`
- * acá y actualizar `BankLogoTest`.
+ * De dónde sale cada una: Santander, Falabella y MercadoPago de sus `apple-touch-icon` / ícono
+ * de app; BICE de su sitio; Itaú y Banco de Chile de su favicon; **BancoEstado** del emblema de
+ * su logo; **BCI**, **Scotiabank** y **Security** del ícono de su app en Play Store, porque sus
+ * dominios no exponen favicon usable (403/404 y un globo genérico en el servicio de Google).
  */
 fun Institution.logoRes(): Int? = when (this) {
     Institution.SANTANDER -> R.drawable.ic_banco_santander
     Institution.FALABELLA -> R.drawable.ic_banco_falabella
     Institution.MERCADOPAGO -> R.drawable.ic_banco_mercadopago
     Institution.BANCO_CHILE -> R.drawable.ic_banco_bancochile
+    Institution.BANCO_ESTADO -> R.drawable.ic_banco_bancoestado
+    Institution.BCI -> R.drawable.ic_banco_bci
     Institution.ITAU -> R.drawable.ic_banco_itau
+    Institution.SCOTIABANK -> R.drawable.ic_banco_scotiabank
+    Institution.SECURITY -> R.drawable.ic_banco_security
     Institution.BICE -> R.drawable.ic_banco_bice
-    Institution.BANCO_ESTADO,
-    Institution.BCI,
-    Institution.SCOTIABANK,
-    Institution.SECURITY,
-    Institution.OTHER,
-    -> null
+    Institution.OTHER -> null
 }
