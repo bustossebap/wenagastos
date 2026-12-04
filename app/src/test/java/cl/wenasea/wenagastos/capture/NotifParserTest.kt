@@ -398,7 +398,7 @@ class NotifParserTest {
     }
 
     @Test
-    fun `un traspaso hacia tu cuenta entra como ingreso y lee el numero de cuenta`() {
+    fun `una transferencia que entra no se marca traspaso hasta ver la otra pata`() {
         val n = parsed(
             packageName = "cl.santander.smartphone",
             title = "Santander",
@@ -409,9 +409,28 @@ class NotifParserTest {
         assertEquals(40_000L, n.amount)
         assertEquals(Direction.CREDIT, n.direction)
         assertEquals("1483", n.last4)
-        assertEquals("Transferencia", n.merchant)
-        assertTrue(n.isTransfer)
+        assertEquals("Transferencia recibida", n.merchant)
+        // El banco usa la misma frase si la manda un tercero: ingreso hasta ver la pata que sale.
+        assertFalse(n.isTransfer)
+        assertTrue(n.incomingTransfer)
         assertTrue(n.isConfident)
+    }
+
+    @Test
+    fun `el aviso real de una transferencia de un tercero queda como ingreso`() {
+        // Texto tal cual llegó de Santander el 04-12-2026: $7.040 de otra persona.
+        val n = parsed(
+            packageName = "cl.santander.smartphone",
+            title = "Santander",
+            text = "El 04-12-2026 14:42:49 se realizó una Transferencia hacia tu cuenta " +
+                "000093987888 por $ 7.040. Saludos",
+        )
+
+        assertEquals(7_040L, n.amount)
+        assertEquals(Direction.CREDIT, n.direction)
+        assertEquals("7888", n.last4)
+        assertFalse(n.isTransfer)
+        assertTrue(n.incomingTransfer)
     }
 
     @Test

@@ -51,7 +51,23 @@ internal object ParseSupport {
     /**
      * Traspaso entre cuentas propias: la plata no se gastó, solo cambió de bolsillo. Solo aplica
      * cuando el aviso no nombra un destinatario; si lo nombra, la plata se fue de verdad.
+     *
+     * Y solo se decide con la pata que **sale**: la que entra viene con la misma frase tanto si es
+     * un traspaso como si la mandó un tercero (ver [isIncomingOwnTransfer]).
      */
-    fun isOwnTransfer(text: String, hasTarget: Boolean): Boolean =
-        !hasTarget && TransferDetector.isOwnAccountTransfer(text)
+    fun isOwnTransfer(text: String, hasTarget: Boolean, direction: Direction): Boolean {
+        if (hasTarget || direction == Direction.CREDIT) return false
+        return TransferDetector.isOwnAccountTransfer(text)
+    }
+
+    /**
+     * La pata que entra de un posible traspaso: «hacia tu cuenta» sin remitente ni destinatario.
+     *
+     * Se anota como **ingreso** —no se puede saber si la mandó un tercero— y
+     * `CaptureEngine` la convierte en traspaso solo cuando aparece la pata que sale del mismo monto
+     * en otra cuenta, cerca en el tiempo. Sin pareja se queda como ingreso, que es lo que pasó con
+     * las transferencias de $6.600 y $7.040 del 03 y 04-12-2026.
+     */
+    fun isIncomingOwnTransfer(text: String, hasTarget: Boolean, direction: Direction): Boolean =
+        !hasTarget && direction == Direction.CREDIT && TransferDetector.pointsIntoOwnAccount(text)
 }

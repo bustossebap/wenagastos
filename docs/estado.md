@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.9` / `versionCode 17` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.8.0` / `versionCode 18` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,15 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Traspaso solo con la otra pata 0.8.0** (04-12-2026): dos transferencias de terceros de $6.600
+  y $7.040 entraron como traspaso. Los avisos de Santander eran «se realizó una **Transferencia
+  hacia tu cuenta** 000093987888 por $ 7.040»: el banco usa **la misma frase** para un traspaso
+  propio y para una transferencia de otra persona, así que el texto no alcanza. Ahora la pata que
+  **entra** se anota como ingreso (`ParsedNotification.incomingTransfer`) y solo se vuelve
+  traspaso cuando aparece la que **sale** del mismo monto en otra cuenta, cerca en el tiempo: al
+  enlazar, `linkTransfer` marca las dos y les suelta la categoría. La pata que sale se sigue
+  decidiendo con el texto («desde tu cuenta» sin destinatario). Consecuencia asumida: si la otra
+  pata vive en un banco que la app no lee, la plata que entra queda como ingreso.
 - **Arrastre sin saltos 0.7.9** (04-12-2026): al cambiar de puesto la fila se movía la altura
   entera de golpe, y eso se veía como un brinco. Ahora `onMove` dice si la lista cambió y el
   desplazamiento se compensa con la altura medida de la fila (`onSizeChanged`): dibujada queda

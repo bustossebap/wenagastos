@@ -428,7 +428,7 @@ class CaptureEngineTest {
     }
 
     @Test
-    fun `un traspaso hacia mi cuenta usa el numero de cuenta y no suma`() {
+    fun `una transferencia que entra queda como ingreso hasta que aparece la otra pata`() {
         runBlocking {
             accounts.update(accounts.getById(ctaCteId)!!.copy(accountLast4 = "1483"))
 
@@ -438,16 +438,36 @@ class CaptureEngineTest {
             assertEquals(ctaCteId, row.accountId)
             assertEquals(40_000L, row.amount)
             assertEquals(Direction.CREDIT, row.direction)
-            assertEquals("Transferencia", row.merchantRaw)
-            assertNull(row.categoryId)  // un traspaso no lleva categoría
-            assertTrue(row.isTransfer)
+            assertEquals("Transferencia recibida", row.merchantRaw)
+            // Sin la pata que sale no hay forma de saber si la mandó un tercero: es plata que entra.
+            assertFalse(row.isTransfer)
             assertFalse(row.isExpense)
+            assertEquals(otrosIngresosId, row.categoryId)
             assertEquals(TransactionStatus.CONFIRMED, row.status)
             assertNull(row.notes)
             assertEquals(
-                "traspaso de \$40.000 hacia Santander Cta. Cte.",
+                "ingreso de \$40.000 de Transferencia recibida → Santander Cta. Cte.",
                 logDao.stored.last().detail,
             )
+        }
+    }
+
+    @Test
+    fun `una transferencia de un tercero no se vuelve traspaso`() {
+        runBlocking {
+            accounts.update(accounts.getById(ctaCteId)!!.copy(accountLast4 = "7888"))
+
+            // Aviso real del 04-12-2026: $7.040 que mandó otra persona. Santander escribe lo mismo
+            // que en un traspaso propio, y no hay ninguna pata que salga de una cuenta del dueño.
+            val aviso = "El 04-12-2026 14:42:49 se realizó una Transferencia hacia tu cuenta " +
+                "000093987888 por $ 7.040. Saludos"
+            assertEquals(CaptureOutcome.SAVED, engine.handle(notif(text = aviso)))
+
+            val row = txDao.stored.single()
+            assertEquals(Direction.CREDIT, row.direction)
+            assertEquals(7_040L, row.amount)
+            assertFalse(row.isTransfer)
+            assertEquals(otrosIngresosId, row.categoryId)
         }
     }
 
@@ -494,7 +514,10 @@ class CaptureEngineTest {
                 setOf(Direction.DEBIT, Direction.CREDIT),
                 txDao.stored.map { it.direction }.toSet(),
             )
-            assertTrue(txDao.stored.all { it.isTransfer })
+            // La que sale es traspaso por su propio texto; la que entra sigue siendo ingreso porque
+            // la cuenta 7888 no está registrada: sin la otra pata no hay con qué emparejarla.
+            assertTrue(txDao.stored.single { it.direction == Direction.DEBIT }.isTransfer)
+            assertFalse(txDao.stored.single { it.direction == Direction.CREDIT }.isTransfer)
         }
     }
 
@@ -522,6 +545,10 @@ class CaptureEngineTest {
             assertEquals(falabellaId, entra.transferAccountId)
             assertNotNull(sale.transferGroupId)
             assertEquals(sale.transferGroupId, entra.transferGroupId)
+            // Enlazar es la prueba de que fue un traspaso: las dos quedan marcadas y sin categoría.
+            assertTrue(sale.isTransfer)
+            assertTrue(entra.isTransfer)
+            assertNull(entra.categoryId)
         }
     }
 

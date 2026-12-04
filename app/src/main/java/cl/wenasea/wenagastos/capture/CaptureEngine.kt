@@ -147,7 +147,8 @@ class CaptureEngine(
             dedupeHash = hash,
         )
         val savedId = transactions.save(movement)
-        if (parsed.isTransfer) linkTransferLegs(savedId)
+        if (parsed.isTransfer) pairTransferLeg(savedId, incoming = false)
+        if (parsed.incomingTransfer) pairTransferLeg(savedId, incoming = true)
 
         val outcome = if (status == TransactionStatus.CONFIRMED) {
             CaptureOutcome.SAVED
@@ -164,10 +165,15 @@ class CaptureEngine(
     /**
      * Enlaza las dos patas de un traspaso cuando el banco avisa las dos ("… desde tu cuenta" y
      * "… hacia tu cuenta"): cada una queda apuntando a la cuenta de la otra, así la lista puede
-     * mostrar "Santander Cta. Cte. → Falabella Cta. Cte.". Solo se enlazan traspasos: un gasto
-     * normal del mismo monto en otra cuenta no se toca.
+     * mostrar "Santander Cta. Cte. → Falabella Cta. Cte.".
+     *
+     * La pata que **entra** se guarda primero como ingreso: el banco usa la misma frase para un
+     * traspaso propio y para una transferencia de un tercero, así que solo se convierte cuando
+     * aparece la que sale, del mismo monto, en otra cuenta y cerca en el tiempo. Al revés, la que
+     * sale busca una que entre y que el banco haya escrito «hacia tu cuenta»: un ingreso
+     * cualquiera del mismo monto no se toca.
      */
-    private suspend fun linkTransferLegs(legId: Long) {
+    private suspend fun pairTransferLeg(legId: Long, incoming: Boolean) {
         val leg = transactions.get(legId) ?: return
         val counterpart = transactions.findOppositeLeg(
             amount = leg.amount,
@@ -176,7 +182,12 @@ class CaptureEngine(
             excludeId = leg.id,
             at = leg.occurredAt,
         ) ?: return
-        if (!counterpart.isTransfer) return
+        val usable = if (incoming) {
+            counterpart.isTransfer
+        } else {
+            counterpart.isTransfer || TransferDetector.pointsIntoOwnAccount(counterpart.rawText.orEmpty())
+        }
+        if (!usable) return
         transactions.linkTransfer(leg, counterpart)
     }
 

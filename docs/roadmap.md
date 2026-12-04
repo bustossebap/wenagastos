@@ -369,6 +369,29 @@ intercambia al cruzar la mitad de la fila vecina y lo dibujado sigue al dedo sin
 asentado final y el realce son animaciones cortas (180 ms / 140 ms), y la escala baja de 4 % a
 2 % con sombra de 6 dp.
 
+### R10 — Traspaso contra transferencia de un tercero (hecho)
+
+**El bug:** dos transferencias que mandaron otras personas ($6.600 el 03-12 y $7.040 el 04-12)
+quedaron como traspaso. El aviso real de Santander es «El 04-12-2026 14:42:49 se realizó una
+Transferencia hacia tu cuenta 000093987888 por $ 7.040. Saludos», **idéntico** al que manda
+cuando la plata viene de otra cuenta del mismo dueño: no hay nombre ni remitente que los
+distinga.
+
+**La regla nueva:** solo la pata que **sale** se decide con el texto («desde tu cuenta» sin
+destinatario = traspaso). La pata que **entra** con «hacia tu cuenta» se anota como ingreso
+(`ParsedNotification.incomingTransfer`, comercio «Transferencia recibida», categoría de ingreso)
+y se convierte en traspaso únicamente cuando aparece la que sale, del mismo monto, en otra
+cuenta y dentro de la ventana de `findOppositeLeg`. `CaptureEngine.pairTransferLeg` hace el
+emparejamiento en los dos sentidos y `TransactionRepository.linkTransfer` marca las dos patas y
+les suelta la categoría: enlazar es la prueba de que la plata cambió de bolsillo.
+
+**Costo asumido:** si la otra pata está en un banco que la app no lee, la plata que entra queda
+como ingreso (antes quedaba como traspaso). Es el lado seguro: un ingreso de más se ve y se
+corrige; un traspaso falso desaparece de los totales sin avisar.
+
+**Verificado:** 436 pruebas (con el texto real de los dos avisos) y los dos movimientos
+existentes reclasificados a mano a *Otros ingresos* en el A34.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

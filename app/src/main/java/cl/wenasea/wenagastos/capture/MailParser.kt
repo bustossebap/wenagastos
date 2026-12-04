@@ -132,11 +132,14 @@ object MailParser {
 
         val direction = direction(lines, body)
         val target = target(lines, direction)
-        // Sin destinatario, "hacia/desde tu cuenta" es un traspaso entre cuentas propias.
-        val isTransfer = ParseSupport.isOwnTransfer(body, hasTarget = target != null)
+        // Sin destinatario, "hacia/desde tu cuenta" es un traspaso entre cuentas propias; pero la
+        // pata que entra no se decide con el texto (el banco usa la misma frase para un tercero).
+        val isTransfer = ParseSupport.isOwnTransfer(body, target != null, direction)
+        val incomingTransfer = ParseSupport.isIncomingOwnTransfer(body, target != null, direction)
         val merchant = when {
             isTransfer -> TRANSFER
             target != null -> target
+            incomingTransfer -> INCOMING
             else -> "Movimiento ${source.label}"
         }
 
@@ -144,7 +147,7 @@ object MailParser {
             ParsedNotification(
                 amount = amount,
                 merchant = merchant,
-                merchantFound = target != null || isTransfer,
+                merchantFound = target != null || isTransfer || incomingTransfer,
                 direction = direction,
                 last4 = ownAccountLast4(lines, direction),
                 // Una transferencia sale de una cuenta corriente, no de una tarjeta de crédito.
@@ -153,6 +156,7 @@ object MailParser {
                 occurredAt = occurredAt(lines, raw.postedAt),
                 rawText = body,
                 isTransfer = isTransfer,
+                incomingTransfer = incomingTransfer,
                 isCounterpart = isCounterpart(lines, source, direction),
             ),
         )
@@ -283,4 +287,7 @@ object MailParser {
 
     /** Nombre con el que se muestra un traspaso entre cuentas propias (no hay destinatario). */
     private const val TRANSFER = "Transferencia"
+
+    /** Plata que entró sin decir de dónde: puede ser un traspaso o una transferencia de otro. */
+    private const val INCOMING = "Transferencia recibida"
 }

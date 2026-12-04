@@ -18,6 +18,12 @@ data class ParsedNotification(
     /** Traspaso entre cuentas propias: la plata no se gastó, solo cambió de cuenta. */
     val isTransfer: Boolean = false,
     /**
+     * Plata que entró a una cuenta propia sin decir de dónde («se realizó una Transferencia hacia
+     * tu cuenta …»). Se anota como ingreso porque puede ser de un tercero; pasa a traspaso solo si
+     * aparece la pata que sale, del mismo monto, en otra cuenta.
+     */
+    val incomingTransfer: Boolean = false,
+    /**
      * El aviso viene del banco de la contraparte (MACH avisando a una cuenta Falabella): nombra
      * la cuenta propia que recibió la plata, pero no es la cuenta del usuario en ese banco. Solo
      * sirve para completar un movimiento ya anotado; nunca crea uno con esa cuenta.
@@ -98,15 +104,18 @@ object NotifParser {
             .trim()
         val direction = ParseSupport.directionOrDebit(body, text)
 
-        // Traspaso entre cuentas propias: sin destinatario, "tu cuenta" es el otro extremo.
+        // Traspaso entre cuentas propias: sin destinatario, "tu cuenta" es el otro extremo. La pata
+        // que entra no se decide acá: el banco usa la misma frase si la manda un tercero.
         val extracted = MerchantExtractor.find(text)
-        val isTransfer = ParseSupport.isOwnTransfer(text, hasTarget = extracted != null)
+        val isTransfer = ParseSupport.isOwnTransfer(text, extracted != null, direction)
+        val incomingTransfer = ParseSupport.isIncomingOwnTransfer(text, extracted != null, direction)
 
         val fallback = fallbackMerchant(raw, source)
         val merchant = when {
             // Un traspaso entre cuentas propias no tiene comercio: se etiqueta por lo que es.
             isTransfer -> TRANSFER_MERCHANT
             extracted != null -> extracted
+            incomingTransfer -> INCOMING_MERCHANT
             else -> fallback.name
         }
 
@@ -114,7 +123,7 @@ object NotifParser {
             ParsedNotification(
                 amount = amount,
                 merchant = merchant,
-                merchantFound = extracted != null || fallback.isMerchant,
+                merchantFound = extracted != null || fallback.isMerchant || incomingTransfer,
                 direction = direction,
                 last4 = CardDetector.last4(text),
                 cardIsCredit = CardDetector.isCredit(text),
@@ -122,6 +131,7 @@ object NotifParser {
                 occurredAt = raw.postedAt,
                 rawText = text,
                 isTransfer = isTransfer,
+                incomingTransfer = incomingTransfer,
             ),
         )
     }
@@ -136,7 +146,7 @@ object NotifParser {
         val candidate = raw.title.trim()
         // "Recibiste $12.000": el título solo repite el monto, así que no hay comercio que leer.
         if (RECEIPT_TITLE.matches(TextNorm.plain(candidate))) {
-            return Fallback("Transferencia recibida", isMerchant = false)
+            return Fallback(INCOMING_MERCHANT, isMerchant = false)
         }
         val looksLikeName = candidate.length in 2..40 && candidate.any { it.isLetter() }
         val isAppName = TextNorm.plain(candidate) in APP_NAMES || candidate == source.label
@@ -170,4 +180,7 @@ object NotifParser {
 
     /** Nombre con el que se muestra un traspaso entre cuentas propias (no hay comercio). */
     private const val TRANSFER_MERCHANT = "Transferencia"
+
+    /** Nombre de plata que entró sin decir de dónde: puede ser traspaso o transferencia de otro. */
+    private const val INCOMING_MERCHANT = "Transferencia recibida"
 }

@@ -377,20 +377,30 @@ class TransactionRepository(private val dao: TransactionDao) {
     )
 
     /**
-     * Deja las dos patas de un traspaso apuntándose entre sí, con un `transferGroupId` común.
-     * Una pata ya guardada conserva su vínculo si no hay nada que corregir.
+     * Deja las dos patas de un traspaso apuntándose entre sí, con un `transferGroupId` común, y
+     * **marca las dos como traspaso**: enlazar es la prueba de que la plata cambió de bolsillo y no
+     * se gastó. La pata que entró pudo haberse anotado como ingreso —el banco no dice de dónde
+     * viene— y acá se corrige, soltando la categoría, que un traspaso no lleva.
      */
     suspend fun linkTransfer(leg: TransactionEntity, counterpart: TransactionEntity) {
         if (leg.id == 0L || counterpart.id == 0L) return
         val groupId = leg.transferGroupId ?: counterpart.transferGroupId ?: leg.id
-        if (leg.transferAccountId != counterpart.accountId || leg.transferGroupId != groupId) {
-            save(leg.copy(transferAccountId = counterpart.accountId, transferGroupId = groupId))
-        }
-        if (counterpart.transferAccountId != leg.accountId ||
-            counterpart.transferGroupId != groupId
-        ) {
-            save(counterpart.copy(transferAccountId = leg.accountId, transferGroupId = groupId))
-        }
+        val mine = leg.copy(
+            isTransfer = true,
+            isExpense = false,
+            categoryId = null,
+            transferAccountId = counterpart.accountId,
+            transferGroupId = groupId,
+        )
+        val other = counterpart.copy(
+            isTransfer = true,
+            isExpense = false,
+            categoryId = null,
+            transferAccountId = leg.accountId,
+            transferGroupId = groupId,
+        )
+        if (mine != leg) save(mine)
+        if (other != counterpart) save(other)
     }
 
     private companion object {
