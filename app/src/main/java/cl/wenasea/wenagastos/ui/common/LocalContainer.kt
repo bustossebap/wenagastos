@@ -60,7 +60,6 @@ object VmFactories {
         initializer {
             SettingsViewModel(
                 container.accounts,
-                container.accountMerge,
                 container.backup,
                 container.statements,
                 container.files,

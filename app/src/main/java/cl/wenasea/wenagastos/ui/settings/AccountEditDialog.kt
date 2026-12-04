@@ -61,11 +61,9 @@ data class CreditInput(
 internal fun AccountEditDialog(
     account: AccountEntity?,
     movementCount: Int,
-    mergeCandidates: List<AccountEntity>,
     error: String?,
     onDismiss: () -> Unit,
     onSave: (String, Institution, AccountKind, String?, List<String>, CreditInput) -> Unit,
-    onMerge: (AccountEntity) -> Unit,
     onSetActive: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -336,28 +334,6 @@ internal fun AccountEditDialog(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 8.dp),
                         )
-                    }
-
-                    if (account != null && mergeCandidates.isNotEmpty()) {
-                        Text(
-                            text = "Unir con otra cuenta",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp),
-                        )
-                        Text(
-                            text = "En el banco la tarjeta de débito no es otra cuenta: gasta " +
-                                "de la misma. Al unirlas, esta se queda con los movimientos y " +
-                                "las tarjetas de la otra, y la otra desaparece.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        mergeCandidates.forEach { candidate ->
-                            TextButton(onClick = { onMerge(candidate) }) {
-                                Text("Unir con ${candidate.name}")
-                            }
-                        }
                     }
 
                     if (account != null) {

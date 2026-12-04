@@ -8,11 +8,9 @@ import cl.wenasea.wenagastos.data.local.StatementTemplates
 import cl.wenasea.wenagastos.data.local.entity.AccountEntity
 import cl.wenasea.wenagastos.data.local.entity.AccountKind
 import cl.wenasea.wenagastos.data.local.entity.Institution
-import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.BackupRepository
 import cl.wenasea.wenagastos.data.repo.ImportedDocument
-import cl.wenasea.wenagastos.data.repo.MergePlan
 import cl.wenasea.wenagastos.data.repo.StatementImportRepository
 import cl.wenasea.wenagastos.domain.Credit
 import cl.wenasea.wenagastos.domain.numbers
@@ -56,8 +54,6 @@ data class SettingsUiState(
     val noticeFromDocuments: Boolean = false,
     /** Hay un archivo en camino: los botones de los que trabajan con archivos se desactivan. */
     val busy: Boolean = false,
-    /** Fusión pendiente de confirmar: la pantalla muestra qué va a pasar antes de tocar nada. */
-    val mergePlan: MergePlan? = null,
     /** Los documentos que ya entraron por cartola, para poder sacar uno equivocado. */
     val documents: List<ImportedDocument> = emptyList(),
 ) {
@@ -66,7 +62,6 @@ data class SettingsUiState(
 
 class SettingsViewModel(
     private val accounts: AccountRepository,
-    private val merger: AccountMergeRepository,
     private val backup: BackupRepository,
     private val statements: StatementImportRepository,
     private val files: DocumentFiles,
@@ -182,37 +177,6 @@ class SettingsViewModel(
 
     fun clearError() {
         local.update { it.copy(error = null) }
-    }
-
-    /**
-     * Prepara la fusión de dos cuentas: la pantalla muestra el resumen y pide confirmación antes
-     * de mover nada. Si no se pueden unir, el mensaje sale en el mismo diálogo.
-     */
-    fun previewMerge(keep: AccountEntity, merging: AccountEntity) {
-        viewModelScope.launch {
-            try {
-                val plan = withContext(Dispatchers.IO) { merger.plan(keep.id, merging.id) }
-                local.update { it.copy(mergePlan = plan, error = null) }
-            } catch (e: IllegalArgumentException) {
-                local.update { it.copy(error = e.message ?: "No se pueden unir esas cuentas") }
-            }
-        }
-    }
-
-    fun confirmMerge() {
-        val plan = local.value.mergePlan ?: return
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) { merger.merge(plan) }
-                local.update { it.copy(error = null, mergePlan = null, saved = true) }
-            } catch (e: IllegalArgumentException) {
-                local.update { it.copy(mergePlan = null, error = e.message ?: "No se pudieron unir") }
-            }
-        }
-    }
-
-    fun cancelMerge() {
-        local.update { it.copy(mergePlan = null) }
     }
 
     /** Exporta los movimientos a CSV (planilla) o JSON (programas). */

@@ -1,7 +1,7 @@
 package cl.wenasea.wenagastos.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,36 +123,48 @@ fun SettingsScreen(
                         GroupLabel(text = "Cuentas Bancarias")
                     }
                     bankAccounts.forEach { account ->
-                        if (editingAccounts) {
-                            EditableAccountRow(
-                                account = account,
-                                onDelete = { accountToDelete = account },
-                                onMove = { delta -> ordered = ordered.moved(account.id, delta) },
-                            )
-                        } else {
-                            AccountRow(
-                                account = account,
-                                movements = state.movementCount(account),
-                                onClick = { editTarget = AccountEditTarget(account) },
-                            )
+                        // `key`: al reordenar, cada fila sigue siendo la misma cuenta y el gesto no
+                        // salta a la fila vecina.
+                        key(account.id) {
+                            if (editingAccounts) {
+                                EditableAccountRow(
+                                    account = account,
+                                    onDelete = { accountToDelete = account },
+                                    onMove = { delta ->
+                                        ordered = ordered.moved(account.id, delta)
+                                        Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                    },
+                                )
+                            } else {
+                                AccountRow(
+                                    account = account,
+                                    movements = state.movementCount(account),
+                                    onClick = { editTarget = AccountEditTarget(account) },
+                                )
+                            }
                         }
                     }
                     if (creditCards.isNotEmpty()) {
                         GroupLabel(text = "Tarjetas de Crédito")
                     }
                     creditCards.forEach { account ->
-                        if (editingAccounts) {
-                            EditableAccountRow(
-                                account = account,
-                                onDelete = { accountToDelete = account },
-                                onMove = { delta -> ordered = ordered.moved(account.id, delta) },
-                            )
-                        } else {
-                            AccountRow(
-                                account = account,
-                                movements = state.movementCount(account),
-                                onClick = { editTarget = AccountEditTarget(account) },
-                            )
+                        key(account.id) {
+                            if (editingAccounts) {
+                                EditableAccountRow(
+                                    account = account,
+                                    onDelete = { accountToDelete = account },
+                                    onMove = { delta ->
+                                        ordered = ordered.moved(account.id, delta)
+                                        Prefs.setAccountOrder(container.app, ordered.map { it.id })
+                                    },
+                                )
+                            } else {
+                                AccountRow(
+                                    account = account,
+                                    movements = state.movementCount(account),
+                                    onClick = { editTarget = AccountEditTarget(account) },
+                                )
+                            }
                         }
                     }
                     Row(
@@ -304,8 +318,6 @@ fun SettingsScreen(
         AccountEditDialog(
             account = editing,
             movementCount = editing?.let(state::movementCount) ?: 0,
-            mergeCandidates = editing?.let { account -> mergeCandidates(state.accounts, account) }
-                .orEmpty(),
             error = state.error,
             onDismiss = {
                 editTarget = null
@@ -322,9 +334,6 @@ fun SettingsScreen(
                     credit,
                 )
             },
-            onMerge = { candidate ->
-                editing?.let { viewModel.previewMerge(it, candidate) }
-            },
             onSetActive = { active ->
                 editing?.let { viewModel.setActive(it, active) }
             },
@@ -332,34 +341,6 @@ fun SettingsScreen(
         )
     }
 
-    // Unir dos cuentas mueve historia y borra traspasos internos: se confirma con el resumen.
-    state.mergePlan?.let { plan ->
-        AlertDialog(
-            onDismissRequest = viewModel::cancelMerge,
-            title = { Text("Unir cuentas") },
-            text = { Text(plan.describe()) },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmMerge) { Text("Unir") }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::cancelMerge) { Text("Cancelar") }
-            },
-        )
-    }
-}
-
-/**
- * Con quién se puede unir [account]: misma institución y misma familia de saldo. Una tarjeta de
- * crédito se debe aparte, así que no se mezcla con una cuenta corriente ni con una de débito.
- */
-private fun mergeCandidates(
-    accounts: List<AccountEntity>,
-    account: AccountEntity,
-): List<AccountEntity> = accounts.filter { candidate ->
-    candidate.id != account.id &&
-        candidate.isActive &&
-        candidate.institution == account.institution &&
-        (candidate.kind == AccountKind.CREDIT) == (account.kind == AccountKind.CREDIT)
 }
 
 /** «•••• 1483 + débito •••• 4321»: la cuenta primero y después las tarjetas que gastan de ella. */
@@ -456,7 +437,13 @@ private fun AccountRow(
     }
 }
 
-/** Una cuenta en modo edición: se arrastra con pulsación larga y se borra con la ×. */
+/**
+ * Una cuenta en modo edición: se arrastra **desde el asa** «≡» y se borra con la ×.
+ *
+ * El gesto se toma en el asa, sin pulsación larga: dentro de una lista que se desplaza, el
+ * long-press de la fila lo ganaba el scroll y la cuenta nunca se movía. En el asa el arrastre es
+ * inmediato y el scroll de la lista no se activa, así que se puede editar sin dejar de ver el resto.
+ */
 @Composable
 private fun EditableAccountRow(
     account: AccountEntity,
@@ -464,33 +451,41 @@ private fun EditableAccountRow(
     onMove: (Int) -> Unit,
 ) {
     var offset by remember(account.id) { mutableFloatStateOf(0f) }
+    // Un paso por cada 32 dp arrastrados: el gesto pierde unos píxeles en el roce inicial, así que
+    // con un paso más grande un tirón corto no movía nada.
+    val paso = with(LocalDensity.current) { 32.dp.toPx() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { translationY = offset }
-            .pointerInput(account.id) {
-                detectDragGesturesAfterLongPress(
-                    onDrag = { change, drag ->
-                        change.consume()
-                        offset += drag.y
-                        val umbral = 56.dp.toPx()
-                        if (offset > umbral) {
-                            onMove(1)
-                            offset = 0f
-                        } else if (offset < -umbral) {
-                            onMove(-1)
-                            offset = 0f
-                        }
-                    },
-                    onDragEnd = { offset = 0f },
-                    onDragCancel = { offset = 0f },
-                )
-            }
             .padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "≡", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = "≡",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .pointerInput(account.id) {
+                    detectDragGestures(
+                        onDrag = { change, drag ->
+                            change.consume()
+                            offset += drag.y
+                            while (offset > paso) {
+                                onMove(1)
+                                offset -= paso
+                            }
+                            while (offset < -paso) {
+                                onMove(-1)
+                                offset += paso
+                            }
+                        },
+                        onDragEnd = { offset = 0f },
+                        onDragCancel = { offset = 0f },
+                    )
+                }
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+        )
         BankLogo(
             institution = account.institution,
             colorHex = account.colorHex,
@@ -511,11 +506,28 @@ private fun EditableAccountRow(
     }
 }
 
-/** Mueve una cuenta [delta] lugares en la lista; fuera de rango no hace nada. */
-private fun List<AccountEntity>.moved(id: Long, delta: Int): List<AccountEntity> {
+/**
+ * Intercambia una cuenta con el vecino que se ve **arriba o abajo** en su mismo grupo (cuentas con
+ * cuentas, tarjetas con tarjetas). En el orden guardado las dos familias pueden estar mezcladas, así
+ * que no sirve mirar el índice siguiente: se busca el vecino dentro del grupo y se intercambian las
+ * posiciones, de modo que el resto no se mueve.
+ *
+ * El grupo es el que se ve en pantalla, no el tipo exacto: una cuenta vista (MercadoPago) se lista
+ * junto a las corrientes, así que también se mueve entre ellas.
+ */
+internal fun List<AccountEntity>.moved(id: Long, delta: Int): List<AccountEntity> {
     val index = indexOfFirst { it.id == id }
-    val target = index + delta
-    if (index < 0 || target !in indices) return this
-    return toMutableList().apply { add(target, removeAt(index)) }
+    if (index < 0) return this
+    val esTarjeta = get(index).kind == AccountKind.CREDIT
+    val group = filter { (it.kind == AccountKind.CREDIT) == esTarjeta }.map { it.id }
+    val target = group.indexOf(id) + delta
+    if (target !in group.indices) return this
+    val other = indexOfFirst { it.id == group[target] }
+    if (other < 0) return this
+    val swapped = toMutableList()
+    val mine = swapped[index]
+    swapped[index] = swapped[other]
+    swapped[other] = mine
+    return swapped
 }
 

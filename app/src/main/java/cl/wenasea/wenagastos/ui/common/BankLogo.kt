@@ -59,23 +59,28 @@ fun BankLogo(
 /**
  * El dibujo de cada institución. `null` es «no hay logo»: quien llama cae al emoji.
  *
- * Los tres bancos se dibujan a 144 px, que cubre una tecla de 34 dp en una pantalla de 3×. El de
- * MercadoPago es el ícono de su app —el favicon del sitio solo venía a 64 px y se veía blando—;
- * Santander y Falabella salen de sus `apple-touch-icon`.
+ * El tamaño manda: una tecla de 34 dp en una pantalla de 3× pide ~100 px, y un favicon de 16 px
+ * se ve como una mancha. Santander, Falabella y MercadoPago van a 144 px y BICE a 128 px (sus
+ * `apple-touch-icon` / íconos de app). Itaú (32 px) y Banco de Chile (16 px) son lo más grande
+ * que el banco publica, así que se ven algo blandos pero son su marca real.
+ *
+ * BancoEstado, BCI, Scotiabank y Security **no tienen logo todavía**: sus dominios no exponen
+ * favicon y Google devuelve un globo genérico, que se ve peor que la letra. Hasta tener el
+ * archivo bueno, esas cuatro quedan con el emoji de la institución. Para agregarlas basta con
+ * poner `ic_banco_<banco>.png` en `res/drawable-nodpi/` (≥ 128 px), devolver el `R.drawable`
+ * acá y actualizar `BankLogoTest`.
  */
 fun Institution.logoRes(): Int? = when (this) {
     Institution.SANTANDER -> R.drawable.ic_banco_santander
     Institution.FALABELLA -> R.drawable.ic_banco_falabella
     Institution.MERCADOPAGO -> R.drawable.ic_banco_mercadopago
-    // Los bancos nuevos todavía no tienen imagen: caen a la inicial con el color de marca.
-    // Cuando llegue cada PNG, basta con agregar su `R.drawable` acá.
-    Institution.BANCO_CHILE,
+    Institution.BANCO_CHILE -> R.drawable.ic_banco_bancochile
+    Institution.ITAU -> R.drawable.ic_banco_itau
+    Institution.BICE -> R.drawable.ic_banco_bice
     Institution.BANCO_ESTADO,
     Institution.BCI,
-    Institution.ITAU,
     Institution.SCOTIABANK,
     Institution.SECURITY,
-    Institution.BICE,
     Institution.OTHER,
     -> null
 }

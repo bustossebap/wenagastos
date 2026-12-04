@@ -12,7 +12,6 @@ import cl.wenasea.wenagastos.data.local.DbEncryption
 import cl.wenasea.wenagastos.data.local.StatementTemplates
 import cl.wenasea.wenagastos.data.local.DbKey
 import cl.wenasea.wenagastos.data.local.WenagastosDatabase
-import cl.wenasea.wenagastos.data.repo.AccountMergeRepository
 import cl.wenasea.wenagastos.data.repo.AccountRepository
 import cl.wenasea.wenagastos.data.repo.BackupRepository
 import cl.wenasea.wenagastos.data.repo.CaptureLogRepository
@@ -94,14 +93,6 @@ class AppContainer(application: Application) {
     }
 
     /** Unir dos cuentas en una: la tarjeta de débito pasa a ser un número de la cuenta. */
-    val accountMerge by lazy {
-        AccountMergeRepository(
-            runner = runner,
-            accounts = database.accountDao(),
-            movements = database.transactionDao(),
-            snapshots = database.accountSnapshotDao(),
-        )
-    }
     val categories by lazy { CategoryRepository(database.categoryDao()) }
     val transactions by lazy { TransactionRepository(database.transactionDao()) }
     val captureLogs by lazy { CaptureLogRepository(database.captureLogDao()) }

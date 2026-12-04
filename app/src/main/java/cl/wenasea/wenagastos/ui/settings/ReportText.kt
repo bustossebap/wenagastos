@@ -1,6 +1,6 @@
 package cl.wenasea.wenagastos.ui.settings
 
-import cl.wenasea.wenagastos.data.repo.MergePlan
+
 import cl.wenasea.wenagastos.data.repo.StatementReport
 import cl.wenasea.wenagastos.data.repo.UndoReport
 import cl.wenasea.wenagastos.domain.Money
@@ -132,25 +132,4 @@ internal fun UndoReport.describeDocument(): String = buildString {
         append(": eso ya no es lo que decía el archivo.")
     }
     append(if (balanceForgotten) " También olvidé el saldo de cierre que traía." else "")
-}
-
-/** El resumen que la fusión muestra antes de tocar nada. */
-internal fun MergePlan.describe(): String = buildString {
-    append("«${merge.name}» pasa a ser parte de «${keep.name}». ")
-    if (movements > 0) {
-        append("Se mueven ")
-        append(if (movements == 1) "1 movimiento" else "$movements movimientos")
-        append(" a la cuenta que se queda. ")
-    } else {
-        append("No tiene movimientos que mover. ")
-    }
-    if (transfers > 0) {
-        append("Se borran ")
-        append(if (transfers == 1) "1 traspaso interno" else "$transfers traspasos internos")
-        append(" entre las dos, que al unirlas dejan de tener sentido. ")
-    }
-    if (parseNumbers(merge.cardLast4).isNotEmpty()) {
-        append("Sus números de tarjeta pasan a la cuenta que se queda. ")
-    }
-    append("«${merge.name}» desaparece.")
 }

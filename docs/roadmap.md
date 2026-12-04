@@ -331,6 +331,32 @@ valores desconocidos a `OTHER`/`CHECKING` para que una base vieja no tumbe la ap
 
 **Verificado:** 434 pruebas y revisión en el A34 con la 0.7.6.
 
+### R9 — Arrastre de cuentas, sin fusión y con logos (hecho)
+
+**Fusión fuera:** «Unir con otra cuenta» se eliminó completa —botón del diálogo, plan y
+confirmación en `SettingsScreen`, `MergePlan.describe()`, `AccountMergeRepository` y su
+prueba—. `TransactionRunner` se movió a `data/repo/TransactionRunner.kt` porque lo usan la
+importación de cartolas y el entrenamiento.
+
+**Arrastre, el bug real:** dos causas. La fila usaba `detectDragGesturesAfterLongPress`
+**dentro** de un `LazyColumn`, así que el scroll de la lista se quedaba con el gesto; y el
+intercambio se hacía con el vecino por **tipo exacto**, de modo que una cuenta vista
+(MercadoPago) saltaba por encima de las corrientes. Ahora el gesto se toma en el asa **«≡»**
+con arrastre inmediato (un paso cada 32 dp, `while` para los tirones largos), cada fila va en
+`key(account.id)` para que el gesto no salte a la fila vecina al recomponer, y el grupo es el
+que se ve en pantalla: cuentas contra tarjetas de crédito. `moved()` quedó `internal` y con
+pruebas en `SettingsOrderTest`. El orden se guarda en cada paso, no solo al salir de edición.
+
+**Logos:** seis marcas empacadas en `res/drawable-nodpi/` (Santander, Falabella,
+MercadoPago a 144 px, BICE a 128, Itaú a 32 y Banco de Chile a 16). BancoEstado, BCI,
+Scotiabank y Security **no tienen archivo**: sus dominios no exponen favicon (403/404) y el
+servicio de Google devuelve un globo genérico de 16 px, que se veía como imagen rota. Esas
+cuatro caen a la inicial con color. Para cerrarlas: PNG de ≥128 px en `drawable-nodpi`,
+devolver el `R.drawable` en `logoRes()` y actualizar `BankLogoTest`.
+
+**Verificado:** 434 pruebas, `lintDebug` sin errores y revisión en el A34 con la 0.7.7
+(0.7.7 = `versionCode 15`).
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.7.6` / `versionCode 14` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.7.7` / `versionCode 15` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,17 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Arrastre de cuentas y logos 0.7.7** (04-12-2026): «Unir con otra cuenta» **se eliminó**
+  entera (pantalla, diálogo, `AccountMergeRepository` y su prueba); `TransactionRunner` pasó a
+  `data/repo/TransactionRunner.kt` para que lo sigan usando la importación y el entrenamiento.
+  El arrastre no funcionaba porque el `detectDragGesturesAfterLongPress` de la fila lo ganaba el
+  scroll de la lista y porque el intercambio se hacía por tipo exacto (`SAVINGS` no es
+  `CHECKING`, así que una cuenta vista saltaba a las corrientes). Ahora se arrastra **desde el
+  asa «≡»** (arrastre inmediato, un paso cada 32 dp), las filas van con `key(account.id)`, el
+  grupo es el que se ve —cuentas contra tarjetas— y el orden se guarda al mover. Los seis
+  bancos con logo empacado son Santander, Falabella, MercadoPago, BICE, Itaú y Banco de Chile;
+  **BancoEstado, BCI, Scotiabank y Security siguen con inicial y color** porque sus dominios no
+  publican favicon y el de Google es un globo genérico.
 - **Administración de cuentas 0.7.6** (04-12-2026): la sección pierde el contador y la
   descripción, y al pie van **Agregar cuenta** y **Editar**. En edición cada fila se arrastra
   (pulsación larga) y tiene **×** para eliminarla; el orden se guarda en `Prefs`, no en el
