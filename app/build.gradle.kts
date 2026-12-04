@@ -25,8 +25,8 @@ android {
         applicationId = "cl.wenasea.wenagastos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.8.1"
+        versionCode = 20
+        versionName = "0.8.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // `-PemptyAccounts=true` deja el APK sin las cuentas del autor: sirve para compartirlo.
         buildConfigField(

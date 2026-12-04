@@ -164,6 +164,11 @@ private val PerfilRasgado = floatArrayOf(
  * Pinta el papel del fondo sobre la franja de arriba del bloque con un borde inferior irregular:
  * el bloque queda como una banda arrancada. [progress] mueve el perfil como una onda lenta: las
  * mismas crestas, desplazadas un poco, para que el borde respire sin llamar la atención.
+ *
+ * Todo el trazo vive **dentro** de la franja: una curva de Bézier no se sale del casco convexo de
+ * sus tres puntos, así que con los tres en `[0, height]` no hay recorte. Antes el vaivén
+ * (`height * 0.8f`) empujaba los puntos fuera del `Canvas` y el borde se veía cortado en recto
+ * contra el techo.
  */
 @Composable
 fun TornTopEdge(
@@ -179,20 +184,26 @@ fun TornTopEdge(
     ) {
         val pasos = PerfilRasgado.size - 1
         val ancho = size.width / pasos
-        val vaiven = size.height * 0.8f
+        // 15 % de margen arriba y abajo: ahí cabe el vaivén sin tocar los bordes de la franja.
+        val margen = size.height * 0.15f
+        val alto = size.height - 2 * margen
+        fun onda(i: Int): Float = sin(progress + i * 0.9f) * margen
+        fun punto(i: Int): Float = margen + alto * PerfilRasgado[i] + onda(i)
+
         val path = Path().apply {
             moveTo(0f, 0f)
             lineTo(size.width, 0f)
-            lineTo(size.width, size.height * PerfilRasgado[0] + sin(progress) * vaiven)
+            lineTo(size.width, punto(0))
             for (i in 0 until pasos) {
                 val x0 = size.width - ancho * i
-                val onda = sin(progress + i * 0.9f) * vaiven
-                val controlY = (if (i % 2 == 0) size.height else 0f) + onda
+                // El control alterna arriba/abajo para que el perfil tenga dientes; como queda
+                // dentro de la franja, la curva también.
+                val controlY = if (i % 2 == 0) size.height else 0f
                 quadraticTo(
                     x1 = x0 - ancho / 2f,
                     y1 = controlY,
                     x2 = x0 - ancho,
-                    y2 = size.height * PerfilRasgado[i + 1] + onda,
+                    y2 = punto(i + 1),
                 )
             }
             close()

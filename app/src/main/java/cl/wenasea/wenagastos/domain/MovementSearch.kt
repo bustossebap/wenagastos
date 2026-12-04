@@ -1,6 +1,7 @@
 package cl.wenasea.wenagastos.domain
 
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
+import java.time.LocalDate
 
 /**
  * El filtro de categoría del buscador de Movimientos (R1.5): todas, las que no tienen categoría
@@ -36,6 +37,25 @@ object MovementSearch {
                 } else {
                     matchesText(transaction, text)
                 }
+        }
+    }
+
+    /**
+     * Recorta por día o por rango de días. [from] y [to] en `null` son «sin límite» de ese lado, y
+     * los dos nulos devuelven la lista tal cual.
+     *
+     * Se compara la **fecha del movimiento** —la que dijo el banco o la cartola—, no la de carga:
+     * un aviso que llegó hoy por una compra de ayer pertenece a ayer.
+     */
+    fun byDate(
+        transactions: List<TransactionEntity>,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): List<TransactionEntity> {
+        if (from == null && to == null) return transactions
+        return transactions.filter { transaction ->
+            val day = Dates.toLocalDate(transaction.occurredAt)
+            (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
         }
     }
 

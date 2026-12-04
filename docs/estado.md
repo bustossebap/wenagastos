@@ -1,7 +1,7 @@
 # Estado — Wenagastos
 
 actualizado: 2026-12-04 · base **v9** (`app/schemas` tiene `1.json` … `9.json`) ·
-`versionName 0.8.1` / `versionCode 19` en `app/build.gradle.kts`. La firma ya está
+`versionName 0.8.2` / `versionCode 20` en `app/build.gradle.kts`. La firma ya está
 cableada: sale firmada si existe `keystore.properties` (gitignorado) y unsigned si no.
 
 Instantánea, no historial: lo que se cierra se borra. Techo: ~120 líneas.
@@ -12,6 +12,14 @@ pasos. Un arreglo menor no toca este archivo. La hoja de ruta vive en
 `docs/roadmap.md`; aquí solo lo que está en curso.
 
 ## Ahora
+- **Filtro por día y rasgado sin corte 0.8.2** (04-12-2026): Movimientos estrena una tecla
+  **Fecha** al lado de la categoría. Abre un calendario de un día (el rango de Material pide
+  pantalla completa: en diálogo el encabezado se parte en cuatro renglones) y recorta el mes
+  visible con `MovementSearch.byDate`, que mira la fecha **del movimiento**, no la de carga. La
+  tecla dice «Fecha: todo» o «Fecha: 04-12», y «Quitar» suelta el filtro. El buscador ya no
+  promete buscar en las notas. En el héroe, el vaivén del borde rasgado se salía de la franja y
+  el `Canvas` lo cortaba en recto contra el techo; ahora los tres puntos de cada curva viven
+  dentro de la franja, así que no hay nada que recortar.
 - **Correo de BancoEstado 0.8.1** (04-12-2026): el aviso «Aviso de Transferencia de Fondos» que
   BancoEstado manda a quien **recibe** la plata trae lo que el push del banco destino no dice: el
   nombre de quien la mandó («de nuestro(a) cliente Beatriz Amanda Salvo»). Se agregó

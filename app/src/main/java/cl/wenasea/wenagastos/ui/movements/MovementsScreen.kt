@@ -16,15 +16,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +63,7 @@ import cl.wenasea.wenagastos.ui.home.emojiFor
 import cl.wenasea.wenagastos.ui.home.subtitleFor
 import cl.wenasea.wenagastos.ui.home.titleFor
 import cl.wenasea.wenagastos.ui.ledger.LedgerViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
@@ -77,6 +83,10 @@ fun MovementsScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var categoryKey by rememberSaveable { mutableStateOf(CATEGORY_ALL_KEY) }
+    // Filtro por día o por rango, en días epoch; 0 es «sin filtro». Saveable para la rotación.
+    var desdeDia by rememberSaveable { mutableLongStateOf(0L) }
+    var hastaDia by rememberSaveable { mutableLongStateOf(0L) }
+    var fechaAbierta by remember { mutableStateOf(false) }
 
     // Las opciones son las categorías que aparecen en el mes/alcance, más «Sin categoría»: el
     // selector no ofrece una categoría que no tendría resultados.
@@ -107,10 +117,29 @@ fun MovementsScreen(
     }
 
     val categoryFilter = remember(categoryKey) { categoryFilterOf(categoryKey) }
-    val filtered = remember(state.transactions, query, categoryFilter) {
-        MovementSearch.filter(state.transactions, query, categoryFilter)
+    val fromDate = if (desdeDia > 0L) LocalDate.ofEpochDay(desdeDia) else null
+    val toDate = if (hastaDia > 0L) LocalDate.ofEpochDay(hastaDia) else null
+    val filtered = remember(state.transactions, query, categoryFilter, desdeDia, hastaDia) {
+        MovementSearch.byDate(
+            MovementSearch.filter(state.transactions, query, categoryFilter),
+            fromDate,
+            toDate,
+        )
     }
-    val filtersActive = query.isNotBlank() || categoryFilter != CategoryFilter.All
+    val filtersActive = query.isNotBlank() || categoryFilter != CategoryFilter.All ||
+        fromDate != null || toDate != null
+
+    // La tecla del filtro de fecha se lee con lo que hace: todo el mes, un día o un rango.
+    val dateLabel = when {
+        fromDate == null && toDate == null -> "Fecha: todo"
+        fromDate != null && toDate == null -> "Fecha: ${Dates.shortDateLabel(fromDate)}"
+        fromDate == null && toDate != null -> "Fecha: hasta ${Dates.shortDateLabel(toDate)}"
+        fromDate != null && toDate != null && fromDate == toDate ->
+            "Fecha: ${Dates.shortDateLabel(fromDate)}"
+        fromDate != null && toDate != null ->
+            "Fecha: ${Dates.shortDateLabel(fromDate)} a ${Dates.shortDateLabel(toDate)}"
+        else -> "Fecha: todo"
+    }
 
     val grouped = remember(filtered) {
         filtered.groupBy { Dates.toLocalDate(it.occurredAt) }
@@ -134,6 +163,19 @@ fun MovementsScreen(
         balanceText(state.balance, isCredit)
     } else {
         null
+    }
+
+    if (fechaAbierta) {
+        DateFilterDialog(
+            desde = desdeDia,
+            hasta = hastaDia,
+            onDismiss = { fechaAbierta = false },
+            onApply = { from, to ->
+                desdeDia = from
+                hastaDia = to
+                fechaAbierta = false
+            },
+        )
     }
 
     LazyColumn(
@@ -216,7 +258,7 @@ fun MovementsScreen(
                     value = query,
                     onValueChange = { query = it.take(60) },
                     label = { Text("Buscar") },
-                    placeholder = { Text("Nombre, nota o monto exacto") },
+                    placeholder = { Text("Nombre o monto exacto") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
@@ -232,13 +274,24 @@ fun MovementsScreen(
                         }
                     },
                 )
-                CategoryDropdown(
-                    selectedLabel = categoryChoices.firstOrNull { it.key == categoryKey }?.label
-                        ?: "Todas",
-                    choices = categoryChoices,
-                    onSelect = { categoryKey = it.key },
+                Row(
                     modifier = Modifier.padding(top = 8.dp),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CategoryDropdown(
+                        selectedLabel = categoryChoices.firstOrNull { it.key == categoryKey }?.label
+                            ?: "Todas",
+                        choices = categoryChoices,
+                        onSelect = { categoryKey = it.key },
+                        modifier = Modifier.weight(1.4f),
+                    )
+                    DateFilterButton(
+                        label = dateLabel,
+                        active = fromDate != null || toDate != null,
+                        onClick = { fechaAbierta = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -285,6 +338,8 @@ fun MovementsScreen(
                             onClick = {
                                 query = ""
                                 categoryKey = CATEGORY_ALL_KEY
+                                desdeDia = 0L
+                                hastaDia = 0L
                             },
                         ) {
                             Text("Limpiar filtros")
@@ -431,5 +486,109 @@ internal fun balanceText(balance: Long?, credit: Boolean): String = when {
     credit && balance < 0 -> "Deuda ${Money.format(-balance)}"
     credit && balance > 0 -> "Saldo a favor ${Money.format(balance)}"
     else -> "Saldo ${Money.format(balance)}"
+}
+
+/** Botón-tecla del filtro de fecha: mismo dibujo que el de categoría, con su propia etiqueta. */
+@Composable
+private fun DateFilterButton(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(5.dp)
+    val border = if (active) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 36.dp)
+                .clip(shape)
+                .border(1.dp, border, shape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "▾",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Selector de un día. Material 3 trabaja en milisegundos UTC, así que la traducción pasa por
+ * `Dates`; el resultado se devuelve como día epoch para que sobreviva a la rotación.
+ *
+ * Se elige un día y no un rango porque el selector de rango de Material está pensado para una
+ * pantalla completa: dentro de un diálogo el encabezado se parte en cuatro renglones. El mes ya lo
+ * elige el conmutador de arriba, así que acá falta solo el día.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateFilterDialog(
+    desde: Long,
+    hasta: Long,
+    onDismiss: () -> Unit,
+    onApply: (Long, Long) -> Unit,
+) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = desde.takeIf { it > 0L }
+            ?.let { Dates.toPickerMillis(Dates.startOfDay(LocalDate.ofEpochDay(it))) },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val dia = state.selectedDateMillis
+                    // Sin día elegido no hay nada que filtrar: se cierra y queda como estaba. Para
+                    // soltar el filtro está «Quitar», que es una acción explícita.
+                    if (dia != null) {
+                        val day = Dates.toLocalDate(Dates.fromPickerMillis(dia)).toEpochDay()
+                        onApply(day, day)
+                    } else {
+                        onDismiss()
+                    }
+                },
+            ) { Text("Filtrar") }
+        },
+        dismissButton = {
+            Row {
+                if (desde > 0L || hasta > 0L) {
+                    TextButton(onClick = { onApply(0L, 0L) }) { Text("Quitar") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancelar") }
+            }
+        },
+    ) {
+        Column {
+            Text(
+                text = "Filtrar por un día",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp),
+            )
+            DatePicker(
+                state = state,
+                title = null,
+                headline = null,
+                showModeToggle = false,
+            )
+        }
+    }
 }
 

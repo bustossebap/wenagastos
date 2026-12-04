@@ -3,6 +3,7 @@ package cl.wenasea.wenagastos.domain
 import cl.wenasea.wenagastos.data.local.entity.Direction
 import cl.wenasea.wenagastos.data.local.entity.TransactionEntity
 import cl.wenasea.wenagastos.data.local.entity.TransactionStatus
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -37,6 +38,66 @@ class MovementSearchTest {
     )
 
     private fun ids(transactions: List<TransactionEntity>) = transactions.map { it.id }
+
+    /** Un movimiento en una fecha concreta, para probar el filtro por día. */
+    private fun movementOn(fecha: String, id: Long) = TransactionEntity(
+        id = id,
+        accountId = 1,
+        occurredAt = Dates.startOfDay(LocalDate.parse(fecha)),
+        amount = 10_000L,
+        direction = Direction.DEBIT,
+        merchantRaw = "Movimiento $id",
+        merchantNorm = "movimiento $id",
+    )
+
+    @Test
+    fun `sin fecha no recorta nada`() {
+        val transactions = listOf(movementOn("2026-12-03", 1), movementOn("2026-12-04", 2))
+
+        assertEquals(listOf(1L, 2L), ids(MovementSearch.byDate(transactions, null, null)))
+    }
+
+    @Test
+    fun `un dia suelto deja solo ese dia`() {
+        val transactions = listOf(
+            movementOn("2026-12-03", 1),
+            movementOn("2026-12-04", 2),
+            movementOn("2026-12-05", 3),
+        )
+        val dia = LocalDate.parse("2026-12-04")
+
+        assertEquals(listOf(2L), ids(MovementSearch.byDate(transactions, dia, dia)))
+    }
+
+    @Test
+    fun `un rango incluye los dos extremos`() {
+        val transactions = listOf(
+            movementOn("2026-12-02", 1),
+            movementOn("2026-12-03", 2),
+            movementOn("2026-12-04", 3),
+            movementOn("2026-12-05", 4),
+        )
+
+        assertEquals(
+            listOf(2L, 3L),
+            ids(
+                MovementSearch.byDate(
+                    transactions,
+                    LocalDate.parse("2026-12-03"),
+                    LocalDate.parse("2026-12-04"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `el rango mira la fecha del movimiento y no la de carga`() {
+        // Un aviso que llegó el 5 pero por una compra del 3 pertenece al 3.
+        val transactions = listOf(movementOn("2026-12-03", 1))
+        val dia = LocalDate.parse("2026-12-03")
+
+        assertEquals(listOf(1L), ids(MovementSearch.byDate(transactions, dia, dia)))
+    }
 
     @Test
     fun `texto vacio devuelve todo en el mismo orden`() {

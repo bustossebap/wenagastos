@@ -410,6 +410,25 @@ y lo deja confirmado. Sin ese movimiento el correo se descarta en vez de inventa
 **Verificado:** 440 pruebas (dos del parser con el correo real y dos del motor: completa y no
 inventa) y el +$7.040 del A34 quedó a nombre de Beatriz Amanda Salvo.
 
+### R12 — Filtro por día en Movimientos y el rasgado sin techo (hecho)
+
+**Movimientos:** tecla **Fecha** junto a la categoría, con calendario de un día. El selector de
+**rango** de Material 3 se descartó: está pensado para pantalla completa y dentro de un diálogo el
+encabezado («Fecha de inicio – finalización») se partía en cuatro renglones. El mes ya lo elige el
+conmutador, así que lo que faltaba era el día. `MovementSearch.byDate` recorta por la fecha **del
+movimiento** —la que dijo el banco—, incluidos los dos extremos, y `filtersActive` lo tiene en
+cuenta para el estado vacío y «Limpiar filtros». El buscador dice «Nombre o monto exacto»: las
+notas nunca se buscaron.
+
+**El techo del rasgado:** `TornTopEdge` sumaba el vaivén (`height * 0.8f`) a los endpoints y a los
+puntos de control, y los mandaba fuera del `Canvas`, que los recortaba en recto. Ahora cada tramo
+reserva 15 % de margen arriba y abajo y el perfil se reparte en el 70 % restante: como los tres
+puntos de una curva cuadrática están dentro, la curva también, y no hay nada que recortar. Para
+más movimiento hay que subir `rasgado` en `HeroBlock`, no el vaivén.
+
+**Verificado:** 444 pruebas y revisión en el A34 (el 4 de diciembre pasa de 13 a 6 movimientos y
+«Quitar» los devuelve).
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el
