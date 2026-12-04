@@ -429,6 +429,12 @@ más movimiento hay que subir `rasgado` en `HeroBlock`, no el vaivén.
 **Verificado:** 444 pruebas y revisión en el A34 (el 4 de diciembre pasa de 13 a 6 movimientos y
 «Quitar» los devuelve).
 
+**0.8.3:** el arreglo anterior dejó el vaivén en ±1 dp y no se veía moverse. Ahora el perfil
+**recorre** la franja en horizontal: `PerfilRasgado` se trata como un ciclo, se muestrea 48 veces
+con un desfase que da una vuelta cada 9 s y los puntos se unen con curvas suaves. Todas las
+alturas siguen en `[0, height]`, así que no hay recorte y el movimiento se nota. Comprobado
+comparando capturas del borde en el A34.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

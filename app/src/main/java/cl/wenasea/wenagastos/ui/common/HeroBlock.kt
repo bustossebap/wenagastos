@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cl.wenasea.wenagastos.ui.theme.HeroAmount
 import cl.wenasea.wenagastos.ui.theme.Wena
-import kotlin.math.sin
 
 /**
  * Bloque protagonista: marino, cifra en VG5000 al trigo y borde superior rasgado, como las bandas
@@ -162,13 +161,13 @@ private val PerfilRasgado = floatArrayOf(
 
 /**
  * Pinta el papel del fondo sobre la franja de arriba del bloque con un borde inferior irregular:
- * el bloque queda como una banda arrancada. [progress] mueve el perfil como una onda lenta: las
- * mismas crestas, desplazadas un poco, para que el borde respire sin llamar la atención.
+ * el bloque queda como una banda arrancada.
  *
- * Todo el trazo vive **dentro** de la franja: una curva de Bézier no se sale del casco convexo de
- * sus tres puntos, así que con los tres en `[0, height]` no hay recorte. Antes el vaivén
- * (`height * 0.8f`) empujaba los puntos fuera del `Canvas` y el borde se veía cortado en recto
- * contra el techo.
+ * [progress] (0 a 2π) hace que el perfil **recorra** la franja: las mismas crestas, corridas un
+ * poco, como si el papel se acomodara. Se mueve en horizontal a propósito: un vaivén vertical del
+ * tamaño que se veía antes (`height * 0.8f`) no cabe en la franja, y lo que no cabe el `Canvas` lo
+ * corta en recto contra el techo. Desplazando el perfil, todas las alturas siguen entre 0 y
+ * `height` y no hay nada que recortar.
  */
 @Composable
 fun TornTopEdge(
@@ -182,30 +181,38 @@ fun TornTopEdge(
             .fillMaxWidth()
             .height(height),
     ) {
-        val pasos = PerfilRasgado.size - 1
-        val ancho = size.width / pasos
-        // 15 % de margen arriba y abajo: ahí cabe el vaivén sin tocar los bordes de la franja.
-        val margen = size.height * 0.15f
-        val alto = size.height - 2 * margen
-        fun onda(i: Int): Float = sin(progress + i * 0.9f) * margen
-        fun punto(i: Int): Float = margen + alto * PerfilRasgado[i] + onda(i)
+        val puntos = PerfilRasgado.size
+        // El perfil se repite en ciclo, así que se puede muestrear en cualquier punto de la vuelta.
+        fun perfil(t: Float): Float {
+            val x = ((t % 1f) + 1f) % 1f * puntos
+            val i = x.toInt() % puntos
+            val resto = x - x.toInt()
+            val a = PerfilRasgado[i]
+            val b = PerfilRasgado[(i + 1) % puntos]
+            return a + (b - a) * resto
+        }
+
+        val vuelta = (progress / (2 * Math.PI)).toFloat()
+        val muestras = 48
+        val ys = FloatArray(muestras + 1) { k -> perfil(k.toFloat() / muestras + vuelta) }
 
         val path = Path().apply {
             moveTo(0f, 0f)
             lineTo(size.width, 0f)
-            lineTo(size.width, punto(0))
-            for (i in 0 until pasos) {
-                val x0 = size.width - ancho * i
-                // El control alterna arriba/abajo para que el perfil tenga dientes; como queda
-                // dentro de la franja, la curva también.
-                val controlY = if (i % 2 == 0) size.height else 0f
+            lineTo(size.width, size.height * ys[muestras])
+            for (k in muestras - 1 downTo 0) {
+                val xk = size.width * k / muestras
+                val xk1 = size.width * (k + 1) / muestras
+                // Curva suave: el punto muestreado hace de control y el destino es el punto medio
+                // entre dos muestras. Como todas las alturas están en [0, height], la curva también.
                 quadraticTo(
-                    x1 = x0 - ancho / 2f,
-                    y1 = controlY,
-                    x2 = x0 - ancho,
-                    y2 = punto(i + 1),
+                    x1 = xk1,
+                    y1 = size.height * ys[k + 1],
+                    x2 = (xk + xk1) / 2f,
+                    y2 = size.height * (ys[k] + ys[k + 1]) / 2f,
                 )
             }
+            lineTo(0f, size.height * ys[0])
             close()
         }
         drawPath(path, color)
