@@ -357,6 +357,12 @@ del ícono de su app en Play Store. Solo `Institution.OTHER` cae a la inicial co
 **Verificado:** 434 pruebas, `lintDebug` sin errores y revisión en el A34 con la 0.7.7
 (0.7.7 = `versionCode 15`).
 
+**0.7.8:** el gesto del arrastre pasa del asa a **toda la fila** (logo y nombre incluidos) y
+la fila agarrada se levanta con borde de marca de 2 dp, fondo más alto, sombra y 4 % de escala,
+con háptico al empezar. El botón **Editar** lleva contorno (`WenaButton.outlineColor`).
+Efecto lateral aceptado: con el gesto inmediato, tocar una fila en modo edición no desplaza la
+lista; para eso está el resto de la pantalla y **Listo** para salir.
+
 ## Backlog (no iniciar sin pedido)
 
 - **Borrar movimientos (manual y destructivo):** con respaldo previo y solo a mano en el

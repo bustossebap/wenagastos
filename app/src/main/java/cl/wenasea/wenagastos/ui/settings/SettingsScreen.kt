@@ -1,5 +1,7 @@
 package cl.wenasea.wenagastos.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,11 +27,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.wenasea.wenagastos.data.local.Prefs
@@ -196,6 +203,13 @@ fun SettingsScreen(
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
+                                },
+                                // «Editar» es la acción secundaria de las dos, así que lleva
+                                // contorno: sin él se leía como un bloque más del fondo.
+                                outlineColor = if (editingAccounts) {
+                                    null
+                                } else {
+                                    MaterialTheme.colorScheme.outline
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -438,11 +452,11 @@ private fun AccountRow(
 }
 
 /**
- * Una cuenta en modo edición: se arrastra **desde el asa** «≡» y se borra con la ×.
+ * Una cuenta en modo edición: se arrastra **toda la fila** —asa, logo y nombre— y se borra con la ×.
  *
- * El gesto se toma en el asa, sin pulsación larga: dentro de una lista que se desplaza, el
- * long-press de la fila lo ganaba el scroll y la cuenta nunca se movía. En el asa el arrastre es
- * inmediato y el scroll de la lista no se activa, así que se puede editar sin dejar de ver el resto.
+ * El gesto se toma en la fila, sin pulsación larga: dentro de una lista que se desplaza, el
+ * long-press lo ganaba el scroll y la cuenta nunca se movía. Mientras se arrastra, la fila se
+ * levanta (borde de marca, sombra y un pelo más grande) para que se vea cuál se está moviendo.
  */
 @Composable
 private fun EditableAccountRow(
@@ -451,40 +465,76 @@ private fun EditableAccountRow(
     onMove: (Int) -> Unit,
 ) {
     var offset by remember(account.id) { mutableFloatStateOf(0f) }
+    var arrastrando by remember(account.id) { mutableStateOf(false) }
     // Un paso por cada 32 dp arrastrados: el gesto pierde unos píxeles en el roce inicial, así que
     // con un paso más grande un tirón corto no movía nada.
     val paso = with(LocalDensity.current) { 32.dp.toPx() }
+    val haptica = LocalHapticFeedback.current
+    val forma = MaterialTheme.shapes.small
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { translationY = offset }
-            .padding(top = 12.dp),
+            .padding(top = 12.dp)
+            .zIndex(if (arrastrando) 1f else 0f)
+            .graphicsLayer {
+                translationY = offset
+                val escala = if (arrastrando) 1.04f else 1f
+                scaleX = escala
+                scaleY = escala
+            }
+            .shadow(elevation = if (arrastrando) 10.dp else 0.dp, shape = forma)
+            .background(
+                color = if (arrastrando) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    Color.Transparent
+                },
+                shape = forma,
+            )
+            .then(
+                if (arrastrando) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, forma)
+                } else {
+                    Modifier
+                },
+            )
+            .pointerInput(account.id) {
+                detectDragGestures(
+                    onDragStart = {
+                        arrastrando = true
+                        haptica.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        offset += drag.y
+                        while (offset > paso) {
+                            onMove(1)
+                            offset -= paso
+                        }
+                        while (offset < -paso) {
+                            onMove(-1)
+                            offset += paso
+                        }
+                    },
+                    onDragEnd = {
+                        arrastrando = false
+                        offset = 0f
+                    },
+                    onDragCancel = {
+                        arrastrando = false
+                        offset = 0f
+                    },
+                )
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
             text = "≡",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier
-                .pointerInput(account.id) {
-                    detectDragGestures(
-                        onDrag = { change, drag ->
-                            change.consume()
-                            offset += drag.y
-                            while (offset > paso) {
-                                onMove(1)
-                                offset -= paso
-                            }
-                            while (offset < -paso) {
-                                onMove(-1)
-                                offset += paso
-                            }
-                        },
-                        onDragEnd = { offset = 0f },
-                        onDragCancel = { offset = 0f },
-                    )
-                }
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
         BankLogo(
             institution = account.institution,
